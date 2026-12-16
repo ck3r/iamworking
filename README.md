@@ -265,6 +265,11 @@ The web app already covers several of these for manual use: it finds the port au
 - Refactor into a light MacOS app
 ### Slack Integration
 Change status light depending on your slack status
+### Multiple lights
+Everything drives one light at a time today. Supporting several would mean:
+- Web app and extension: remember which lights were picked and send each status to all of them, or to a chosen one. Today the extension's popup and address-bar window use the first light the browser allows, and the web app reconnects on its own only when one light is allowed.
+- Claude Code scripts: accept a list of ports. Auto-detect gives up when it finds more than one.
+- Batch and command files: a list of ports in the config.
 ### Future Status Options
 - Setting schedules
 - RGB cycle (party)
