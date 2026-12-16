@@ -270,6 +270,28 @@ Everything drives one light at a time today. Supporting several would mean:
 - Web app and extension: remember which lights were picked and send each status to all of them, or to a chosen one. Today the extension's popup and address-bar window use the first light the browser allows, and the web app reconnects on its own only when one light is allowed.
 - Claude Code scripts: accept a list of ports. Auto-detect gives up when it finds more than one.
 - Batch and command files: a list of ports in the config.
+### Agent status light
+The [Claude Code status light](./claude/README.md) already shows working, waiting for you, idle and outages. Next:
+- Any agent, not just Claude Code: a small local command or API (for example `iamworking set waiting`) that any tool, script or agent framework can call.
+- An MCP server so agents can set the light themselves.
+- Several agents at once: one light, or one LED on a multi-LED board, per agent session. Builds on [Multiple lights](#multiple-lights).
+- A short flash when a long job finishes: green for success, red for an error.
+### Automatic status
+- Calendar: blue during meetings.
+- Microphone or camera in use: red while on a call or recording.
+- Focus timer: red for a focus block, green for the break.
+- Developer signals: CI builds, deploys, on-call alerts.
+### Online status page
+- A public page, such as `iamwork.ing/yourname`, that shows the same status as your light.
+- A team view with everyone's status on one page.
+- Privacy first: opt-in only, and vague statuses ("busy", not "at the dentist"), since a public status shows when you're home, away or on holiday.
+### Status sync
+Set your status once and send it everywhere: the light, Slack, Teams, GitHub, Zoom and the online status page. Like Gravatar for profile pictures, other apps could look up your status.
+- Start with one destination, Slack, to test demand. Then add others where their APIs allow setting a user's status; check each one first.
+- Needs a server that stores people's sign-in tokens for each service, unlike today where nothing leaves your computer. Treat that as a security responsibility.
+- Two-way sync needs a clear rule for which change wins, so updates don't loop.
+- Lookup by email or username is opt-in, vague by default, and shown only to people you approve.
+- Calendar tools such as Reclaim and Clockwise already sync calendar events to Slack status; check where they stop before building.
 ### Future Status Options
 - Setting schedules
 - RGB cycle (party)
