@@ -1,0 +1,50 @@
+// Offline support for the status light app.
+// Pages and files are fetched fresh when online (so updates show up right away) and
+// served from the cache when offline. Only this site's own files are ever cached;
+// status.claude.com and anything else cross-origin is left alone.
+const CACHE = 'status-light-v5';
+const FILES = [
+  './',
+  './index.html',
+  './app.js',
+  './core.js',
+  './app.css',
+  './manifest.webmanifest',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('status-light-') && k !== CACHE).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  const url = new URL(req.url);
+  // Only this app's own folder: on a shared host (like username.github.io) other
+  // sites live on the same origin, and their files must not end up in this cache.
+  if (req.method !== 'GET' || !req.url.startsWith(self.registration.scope)) return;
+  // Pages are stored under their path only, so ?s=dnd links work offline too.
+  const key = req.mode === 'navigate' ? new Request(url.origin + url.pathname) : req;
+  e.respondWith(
+    fetch(req)
+      .then(res => {
+        if (res.ok && res.type === 'basic') {
+          const copy = res.clone();
+          e.waitUntil(caches.open(CACHE).then(c => c.put(key, copy)));
+        }
+        return res;
+      })
+      .catch(async () => (await caches.match(key, { ignoreSearch: true }))
+        || (req.mode === 'navigate' ? caches.match('./') : Response.error()))
+  );
+});

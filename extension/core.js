@@ -1,0 +1,164 @@
+// Status light core: shared by the web app (docs/app.js) and the browser extension.
+// The extension keeps a copy in extension/core.js; run `node tools/sync-core.mjs` after
+// changing this file. Works in pages and in workers (no DOM needed).
+
+// fit-statUSB commands. "#RRGGBB" is a solid color; "B#RRGGBB-tttt#RRGGBB-tttt..." repeats
+// a sequence, each color held for tttt milliseconds.
+// `also` lists extra words accepted in ?s= links and the address-bar keyword.
+export const STATUSES = [
+  { id: 'dnd',       name: 'Do not disturb', short: 'DND',     badge: 'DND',  hint: 'blinking red', key: '1', cmd: 'B#FF0000-0600#000000-0200', also: ['busy', 'donotdisturb', 'do not disturb'] },
+  { id: 'available', name: 'Available',      short: 'Free',    badge: '',     hint: 'green',        key: '2', cmd: '#00FF00', also: ['free', 'online', 'avail'] },
+  { id: 'meeting',   name: 'In a meeting',   short: 'Meeting', badge: 'MTG',  hint: 'blue',         key: '3', cmd: '#00FFFF', also: ['call', 'mtg', 'in a meeting'] },
+  { id: 'away',      name: 'Away',           short: 'Away',    badge: 'AWAY', hint: 'purple',       key: '4', cmd: '#FF0066', also: ['brb', 'afk', 'lunch'] },
+  { id: 'yellow',    name: 'Yellow',         short: 'Yellow',  badge: '',     hint: 'pulsing',      key: '5', cmd: 'B#FF6600-0600#000000-0200', also: [] },
+  { id: 'party',     name: 'Party',          short: 'Party',   badge: '',     hint: 'RGB cycle',    key: '6', cmd: 'B#FF0000-0100#00FF00-0100#0000FF-0100', also: ['rgb', 'rainbow'] },
+  { id: 'police',    name: 'Police',         short: 'Police',  badge: '',     hint: 'red / blue',   key: '7', cmd: 'B#FF0000-0200#000000-0020#0000FF-0200#000000-0020', also: [] },
+  { id: 'off',       name: 'Off',            short: 'Off',     badge: 'OFF',  hint: 'light off',    key: '0', cmd: '#000000', also: ['none', 'dark'] },
+];
+export const OUTAGE_CMD = STATUSES.find(s => s.id === 'police').cmd;
+
+// Everything sent to the light must match this: one color, or a short blink sequence.
+export const CMD_RE = /^(?:#[0-9A-F]{6}|B(?:#[0-9A-F]{6}-\d{4}){1,16})$/;
+export const HEX_RE = /^#[0-9A-F]{6}$/;
+export const MAX_INPUT = 64;     // longest command text we look at
+export const MAX_NAME = 48;      // longest status name we show
+
+export const isValidCmd = cmd => typeof cmd === 'string' && CMD_RE.test(cmd);
+export const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+// "B#FF0000-0600#000000-0200" -> [{ color: '#FF0000', ms: 600 }, { color: '#000000', ms: 200 }]
+export function parseCmd(cmd) {
+  if (cmd.startsWith('B')) {
+    return [...cmd.slice(1).matchAll(/#([0-9A-F]{6})-(\d{4})/g)]
+      .map(m => ({ color: '#' + m[1], ms: Math.max(20, parseInt(m[2], 10)) }));
+  }
+  return [{ color: cmd, ms: 0 }];
+}
+
+// The color to show when something can't animate: the first lit color of the sequence.
+export function mainColor(cmd) {
+  const steps = parseCmd(cmd);
+  return (steps.find(s => s.color !== '#000000') || steps[0]).color;
+}
+
+// Only trust a saved status that still looks like something this app would have saved.
+export function sanitizeChosen(c) {
+  if (!c || typeof c !== 'object') return null;
+  const preset = STATUSES.find(s => s.id === c.id);
+  if (preset) return { id: preset.id, name: preset.name, cmd: preset.cmd };
+  if (c.id === 'custom' && typeof c.cmd === 'string' && HEX_RE.test(c.cmd)) {
+    const name = typeof c.name === 'string' ? clip(c.name, MAX_NAME) : `Custom ${c.cmd}`;
+    return { id: 'custom', name, cmd: c.cmd };
+  }
+  return null;
+}
+
+function scratchContext() {
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(1, 1).getContext('2d');
+  return document.createElement('canvas').getContext('2d');
+}
+
+// Accepts a status word ("dnd", "away"...), a CSS color name ("orange", "hot pink") or a hex code.
+// Returns { id, name, cmd } or null.
+export function resolveCommand(text) {
+  const t = String(text || '').slice(0, MAX_INPUT).trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+  if (!t) return null;
+  const s = STATUSES.find(x => x.id === t || x.name.toLowerCase() === t || x.also.includes(t));
+  if (s) return { id: s.id, name: s.name, cmd: s.cmd };
+  const hex = t.match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/);
+  if (hex) {
+    const v = (hex[1].length === 3 ? [...hex[1]].map(c => c + c).join('') : hex[1]).toUpperCase();
+    return { id: 'custom', name: `Custom #${v}`, cmd: '#' + v };
+  }
+  const name = t.replace(/ /g, '');
+  if (/^[a-z]{3,24}$/.test(name)) {
+    // Let the browser resolve CSS color names; an unknown name leaves fillStyle unchanged.
+    const ctx = scratchContext();
+    ctx.fillStyle = '#010203'; ctx.fillStyle = name; const a = ctx.fillStyle;
+    ctx.fillStyle = '#040506'; ctx.fillStyle = name; const b = ctx.fillStyle;
+    if (a === b && /^#[0-9a-f]{6}$/.test(a)) return { id: 'custom', name: `Custom ${name}`, cmd: a.toUpperCase() };
+  }
+  return null;
+}
+
+// Draw a glowing bulb of `color` filling a size×size canvas context (favicon, toolbar icon).
+export function drawLight(g, size, color) {
+  const c = size / 2, k = size / 64;
+  g.clearRect(0, 0, size, size);
+  if (color === '#000000') {
+    // light off: dark bulb with a rim so it's visible on any background
+    g.beginPath(); g.arc(c, c, 22 * k, 0, Math.PI * 2);
+    g.fillStyle = '#2a2a28'; g.fill();
+    g.lineWidth = Math.max(1.5, 4 * k); g.strokeStyle = '#8a8a84'; g.stroke();
+    return;
+  }
+  const glow = g.createRadialGradient(c, c, 16 * k, c, c, 32 * k);
+  glow.addColorStop(0, color + 'aa');
+  glow.addColorStop(1, color + '00');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, size, size);
+  g.beginPath(); g.arc(c, c, 21 * k, 0, Math.PI * 2);
+  g.fillStyle = color; g.fill();
+  const hi = g.createRadialGradient(c - 7 * k, c - 7 * k, 0, c - 7 * k, c - 7 * k, 12 * k);
+  hi.addColorStop(0, 'rgba(255,255,255,.6)');
+  hi.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = hi; g.fill();
+}
+
+function withTimeout(promise, ms, what) {
+  let t;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => { t = setTimeout(() => reject(new Error(`${what} timed out`)), ms); }),
+  ]).finally(() => clearTimeout(t));
+}
+
+// Write one validated command to a Web Serial port, opening it only for the moment of writing
+// so other programs can share the light. Retries briefly if the port is busy.
+export async function writeToPort(port, cmd, { timeoutMs = 3000, attempts = 3 } = {}) {
+  if (!isValidCmd(cmd)) throw new Error('refusing to send an invalid command');
+  if (!port) throw new Error('connect the light first');
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      if (!port.writable) await withTimeout(port.open({ baudRate: 9600 }), timeoutMs, 'opening the light');
+      const w = port.writable.getWriter();
+      try { await withTimeout(w.write(new TextEncoder().encode(cmd + '\n')), timeoutMs, 'writing to the light'); }
+      finally { w.releaseLock(); }
+      await port.close();
+      return;
+    } catch (e) {
+      lastErr = e;
+      try { if (port.writable) await port.close(); } catch { /* already closed */ }
+      await new Promise(r => setTimeout(r, 250));   // the port may be busy with another program
+    }
+  }
+  throw lastErr;
+}
+
+export const STATUS_URL = 'https://status.claude.com/api/v2/summary.json';
+export const WATCH_COMPONENT = 'Claude Code';
+
+// Check status.claude.com without cookies or referrer. Resolves to { outage, description }.
+export async function fetchClaudeStatus({ timeoutMs = 8000 } = {}) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(STATUS_URL, {
+      cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors', signal: ctrl.signal,
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    const st = d && typeof d.status === 'object' && d.status ? d.status : {};
+    const description = typeof st.description === 'string' ? clip(st.description, 120) : 'unknown status';
+    const comps = Array.isArray(d.components) ? d.components : [];
+    const comp = comps.find(c => c && c.name === WATCH_COMPONENT);
+    const compStatus = comp && typeof comp.status === 'string' ? comp.status : '';
+    const outage = compStatus === 'partial_outage' || compStatus === 'major_outage' || st.indicator === 'major' || st.indicator === 'critical';
+    return { outage, description };
+  } catch (e) {
+    throw e.name === 'AbortError' ? new Error('timed out') : e;
+  } finally {
+    clearTimeout(t);
+  }
+}

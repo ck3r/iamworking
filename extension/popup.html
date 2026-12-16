@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Status light</title>
+<link rel="stylesheet" href="popup.css">
+<script type="module" src="popup.js"></script>
+</head>
+<body>
+  <div class="top">
+    <div id="bulb" class="bulb" aria-hidden="true"></div>
+    <div class="grow">
+      <div id="nowLabel" class="now-label">No status set</div>
+      <div id="conn" class="conn"><span class="dot"></span><span id="connText">Not connected</span></div>
+    </div>
+    <button id="connectBtn" type="button" class="primary">Connect light</button>
+  </div>
+
+  <div id="outage" class="banner warn" role="status"></div>
+  <div id="error" class="banner bad" role="alert"></div>
+
+  <div id="statuses" class="grid"></div>
+
+  <div class="row custom">
+    <input type="color" id="customColor" value="#ff8800" aria-label="Custom color">
+    <button id="customBtn" type="button">Set custom color</button>
+  </div>
+
+  <label class="check">
+    <input type="checkbox" id="watch">
+    <span>Alert me during Claude outages <span class="muted small block">Checks status.claude.com every 5 minutes; the icon turns red and blue.</span></span>
+  </label>
+
+  <p class="foot muted small">
+    Keys <kbd>1</kbd>–<kbd>7</kbd>, <kbd>0</kbd> · Address bar: <code>status dnd</code>
+    · <a id="openTab" href="#">Open in a tab</a>
+  </p>
+</body>
+</html>

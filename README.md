@@ -1,0 +1,270 @@
+# Status via fit statUSB
+Parts List (not affiliate links)
+- [fit statUSB light](https://www.amazon.com/dp/B07CKFLQ5V) | [Manufacturer Docs](http://fit-pc.com/wiki/index.php/Fit-statUSB)
+  - [price history ](https://camelcamelcamel.com/product/B07CKFLQ5V)
+- [USB extension cable](https://www.amazon.com/dp/B097Q99K1P) or similar
+- [Gooseneck USB (optional)](https://www.amazon.com/dp/B003PFBB4G) or similar   
+   
+The four core statuses
+- red (do not disturb)
+- green (available)
+- blue (in a meeting)
+- purple (away)
+
+The web app adds yellow, party, police, off and any custom color.
+
+## Two ways to use it
+| | [Web app](#web-app) | [Scripts](#scripts) |
+|---|---|---|
+| **Best for** | Setting your status by hand | Automation: other programs changing the light |
+| **Setup** | Open a link, click **Connect light** | Download per OS, set the serial port, run from a terminal or scheduler |
+| **Works on** | Chrome or Edge on Windows, macOS, Linux, ChromeOS | Windows (`.bat`), macOS (`.command`), Linux (serial terminal) |
+| **How you change it** | Buttons, keys `1`–`7`/`0`, pop-out window, address bar (`status dnd`), app icon menu | Double-click a file, or call it from another tool |
+| **Finds the light** | Automatically, remembers it | You set the port |
+| **Statuses** | 8 presets + any color | The files in each folder |
+| **Runs without you** | Only the Claude outage alert, while the page is open | Yes: anything that can run a command |
+
+**Rule of thumb:** use the web app to set your status. Use the scripts when something else should set it for you, such as a scheduled task, a Slack integration, or [Claude Code](#claude-code-status-light). Both can share one light; whichever changes it last wins.
+
+Prefer a toolbar button? The [browser extension](#browser-extension) does what the web app does without keeping a tab open.
+
+The light keeps showing the last status even after the page or script closes, until it's unplugged.
+
+## Web app
+**[ck3r.github.io/status](https://ck3r.github.io/status/)** · [try the demo without a light](https://ck3r.github.io/status/?demo)
+
+### Get started
+1. Plug in the fit-statUSB.
+2. Open the page in **Chrome, Edge or Brave** on Windows, macOS, Linux or ChromeOS. Firefox and Safari can't talk to USB devices, so the page tells you if your browser isn't supported.
+3. Click **Connect light**. The browser lists the USB devices it can see; pick the fit-statUSB (it may show as a USB serial device or "fit-statUSB") and click **Connect**.
+4. Click a status, or press its number key (see [Keyboard shortcuts](#keyboard-shortcuts)). The light changes right away, and the page shows the same color and blinking in its preview bulb.
+5. For any other color, use the color picker under the statuses and click **Set custom color**.
+
+The page remembers the light and your last status. Next time, just open it: it reconnects on its own and puts your last status back on the light. If you set a status before the light is connected, the page keeps it and sends it as soon as you connect.
+
+If the light doesn't respond, unplug it and plug it back in, then click **Connect light** again. Only one program can talk to the light at a time, so close any serial terminal that has it open.
+
+The tab's icon and title follow the light, blinking included, so you can see your status from the tab strip. With "reduce motion" turned on in your system settings, the on-screen previews hold still; the light itself still blinks.
+
+### Keyboard shortcuts
+With the page (or the installed app, or the pop-out) focused, press a single key. No Ctrl, Alt or Cmd needed.
+
+| Key | Status | The light |
+|---|---|---|
+| `1` | Do not disturb | Blinking red |
+| `2` | Available | Solid green |
+| `3` | In a meeting | Solid blue |
+| `4` | Away | Solid purple |
+| `5` | Yellow | Pulsing yellow |
+| `6` | Party | Red, green and blue cycle |
+| `7` | Police | Red and blue flashes |
+| `0` | Off | Off |
+
+- Keys are ignored while you're typing in a field, such as the color picker, and when held down, so they never fire twice by accident.
+- Pressing the key of the status you're already on sends it to the light again. That's handy if another program changed the light in the meantime.
+- Each status button on the page shows its key. In the pop-out, hover over a button to see it.
+
+### Install as an app
+Click **Install app** on the page, or the install icon in the address bar. You get a status light app with its own window that works offline. Right-click its taskbar or dock icon to jump straight to **Do not disturb**, **Available**, **In a meeting** or **Away**.
+
+### Pop-out controller
+Click **Pop out** to get a small window that stays on top of everything else, with all eight statuses one click away. It closes when you close the page or app. Needs Chrome or Edge 116+ on a computer.
+
+### From the address bar or a link
+Any link to the page with `?s=` sets the light, for example `https://ck3r.github.io/status/?s=dnd`. The page sets the status, then tidies the address back to plain `/status/` so a reload doesn't repeat it.
+
+**Set up the `status` shortcut (once).** This lets you type `status dnd` in the address bar from any tab:
+1. Open your browser's search engine settings:
+   - Chrome: go to `chrome://settings/searchEngines`, or Settings → Search engine → **Manage search engines and site search**.
+   - Edge: go to `edge://settings/searchEngines`, or Settings → Privacy, search, and services → Address bar and search → **Manage search engines**.
+   - Brave: go to `brave://settings/searchEngines`, or Settings → Search engine → **Manage search engines and site search**.
+2. Next to **Site search**, click **Add**.
+3. Fill in:
+   - Name: `Status light`
+   - Shortcut: `status`
+   - URL: `https://ck3r.github.io/status/?s=%s` (the page has a **Copy** button for this URL). If you host it yourself, use your own address with `?s=%s` on the end.
+4. Click **Add**.
+
+If you've visited the page before, Chrome may already list it under **Inactive shortcuts**. Click **Activate** and change its shortcut to `status` instead.
+
+**Use it:**
+1. Click the address bar, or press `Ctrl+L` (`Cmd+L` on a Mac).
+2. Type `status`, then press **Space** or **Tab**. The address bar shows "Search Status light".
+3. Type a status or color, for example `dnd`, and press **Enter**.
+
+The page opens in the current tab and sets the light. You can leave that tab open or close it; the light keeps the status either way.
+
+Typing is forgiving: capitals, extra spaces, dashes and underscores don't matter, so `DND`, `do not disturb` and `do-not-disturb` all work. Text the page doesn't recognize shows an error and leaves the light alone.
+
+| Type | Sets |
+|---|---|
+| `dnd`, `busy`, `do not disturb` | Do not disturb |
+| `available`, `free`, `online`, `avail` | Available |
+| `meeting`, `call`, `mtg` | In a meeting |
+| `away`, `brb`, `afk`, `lunch` | Away |
+| `yellow` | Yellow |
+| `party`, `rgb`, `rainbow` | Party |
+| `police` | Police |
+| `off`, `none`, `dark` | Off |
+| `orange`, `hot pink`, `teal` | Any [CSS color name](https://developer.mozilla.org/docs/Web/CSS/named-color), shown solid |
+| `ff8800`, `f80` | Any hex code, 6 or 3 digits, shown solid. In a link, leave out the `#` or write it as `%23`. |
+
+The same links work for bookmarks, desktop shortcuts, or anything that can open a URL. They open a tab, so for fully hands-off changes, use the scripts.
+
+### Claude outage alert
+Tick **Claude outages** to have the light flash red and blue while [Claude](https://status.claude.com) has a partial or major outage, then go back to your status. It checks every 5 minutes while the page is open.
+
+### Run or host it yourself
+- The app lives in [`docs/`](./docs): `index.html` (page and security policy), `app.js`, `core.js` (shared with the extension), `app.css`, `manifest.webmanifest`, `sw.js` (offline support), `opensearch.xml` and `icons/`. No build step or dependencies.
+- Browsers only allow USB access on `https://` or `localhost`. To run it locally: `python -m http.server --directory docs`, then open http://localhost:8000.
+- Hosting (repo owner, once): Settings → Pages → Deploy from a branch → `main`, folder `/docs`. Turn on **Enforce HTTPS**.
+- After changing any file in `docs/`, bump `CACHE` in `sw.js` (for example `status-light-v6`) so installed copies drop their old files.
+
+### Security and privacy
+- **Nothing leaves your computer** except the commands to your light and, only if you turn it on, a request to status.claude.com, sent without cookies or referrer.
+- **Locked-down page:** a strict Content Security Policy allows only the app's own files and status.claude.com, and Trusted Types blocks building HTML or script from text. There are no third-party scripts, fonts, analytics or trackers.
+- **Only valid light commands are sent.** Every command is checked against the light's format (`#RRGGBB` or a short `B#…` blink sequence) before writing, including ones from links and from saved settings. `?s=` text is capped and only ever shown as plain text.
+- **No clickjacking:** the app refuses to run inside another site's frame.
+- **The light stays yours:** the browser asks before a site can use a USB device, and only this site gets the light you pick. To revoke it, click the icon left of the address bar → Site settings → remove the device.
+- **Offline cache** holds only this app's own files, never other sites on the same host.
+- A `?s=` link from anywhere can change your light, just like a bookmark. That's the feature; it can't do anything else.
+
+## Browser extension
+The same controls in your browser's toolbar, for Chrome, Edge and Brave. It lives in [`extension/`](./extension).
+
+**Install.** It isn't in the Chrome Web Store, so you load it yourself. This takes about a minute:
+1. Download the latest `status-light-extension-v….zip` from [Releases](https://github.com/ck3r/status/releases?q=extension&expanded=true).
+2. Unzip it somewhere it can stay, such as `Documents\status-light-extension`. The browser runs the extension from that folder, so if you delete or move it, the extension stops working. Avoid Downloads, which some cleanup tools empty.
+3. Open `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`) and turn on **Developer mode** (top right in Chrome and Brave, left side in Edge).
+4. Click **Load unpacked** and pick the unzipped `status-light-extension` folder, the one that contains `manifest.json`.
+5. Click the puzzle-piece icon in the toolbar and pin **Status light**. Click it, then **Connect light**, and pick the fit-statUSB.
+
+To check the download, compare its SHA-256 with the one on the release page. In PowerShell: `Get-FileHash status-light-extension-v1.0.1.zip`. On Mac or Linux: `shasum -a 256 status-light-extension-v1.0.1.zip`.
+
+**Updating:** unpacked extensions don't update on their own. Download the new zip, unzip it over the same folder (replace the files), then click the reload icon on the Status light card in `chrome://extensions`. Your status and settings are kept.
+
+**Good to know about unpacked extensions:**
+- Chrome may show a "Disable developer mode extensions" message when it starts. Choose to keep it (close the message); clicking **Disable** turns the extension off until you turn it back on in `chrome://extensions`.
+- On a work-managed computer, Developer mode may be turned off by your IT team. See [Network use and work computers](#network-use-and-work-computers).
+- Prefer the source? Clone the repo and pick its `extension` folder in step 4 instead.
+
+**Using it:**
+- Click the toolbar icon for the status buttons, keys `1`–`7`/`0`, and a custom color. While the menu is open, the icon blinks like the light; when it's closed, it shows your status color with a short badge (DND, MTG, AWAY, OFF).
+- Type `status` then a space in the address bar, then `dnd`, `away`, `orange` or any word from the [table above](#from-the-address-bar-or-a-link), and press Enter. A small window sets the light and closes itself. No search-engine setup needed.
+- **Open in a tab** at the bottom of the menu gives the same controls in a full tab.
+- Tick **Alert me during Claude outages** to have the icon turn red and blue, with one notification, while status.claude.com reports a Claude Code outage. Unlike the web app, the extension can't flash the light itself during an outage: browsers don't let an extension's background reach USB devices, only its open windows.
+
+**Permissions:** storage (your status and settings), alarms (the outage check every 5 minutes), notifications (the outage alert). It can't read or change any website, and asks for no site access. The USB device is granted separately when you pick the light, and can be removed at `chrome://extensions` → Status light → Details → Site settings.
+
+**Developing:** `extension/core.js` is a copy of `docs/core.js`. After changing the web app's core, run `node tools/sync-core.mjs` (or `--check` to verify). Icons come from `python tools/make-icons.py extension/icons 16,32,48,128`.
+
+**Releasing (repo owner):**
+1. Bump `version` in `extension/manifest.json`, for example to `1.0.2`, and commit it.
+2. Optional: run `python tools/package-extension.py` to check it builds. It writes `dist/status-light-extension-v1.0.2.zip`; `dist/` isn't committed.
+3. Tag and push: `git tag extension-v1.0.2` then `git push origin extension-v1.0.2`.
+
+The [Extension release](.github/workflows/extension-release.yml) workflow then checks that the tag matches the manifest and that `core.js` is in sync, builds the zip and publishes a GitHub release with install steps and the SHA-256.
+
+## Network use and work computers
+**What goes over the network:**
+
+| | Traffic |
+|---|---|
+| Changing the light | None. It's local USB, so VPNs, proxies and firewalls never see it. |
+| Opening the web app | One HTTPS page load. After that it runs from its offline cache. |
+| Claude outage alert (off by default) | One request to `status.claude.com` every 5 minutes, without cookies or referrer. |
+| Browser extension | Only the outage alert, if you turn it on. |
+| Scripts | None for the status scripts. The [Claude Code scripts](#claude-code-status-light) check `status.claude.com`. |
+
+There are no analytics, trackers or third-party requests.
+
+**VPNs:** no effect. The light is local and the only web request is to a public status page.
+
+**Monitored networks:**
+- `status.claude.com` is usually filed under AI services. Networks that block or log AI tools may block it or list it in reports. If it's blocked, the alert says it couldn't reach the status page and everything else keeps working. Leave the alert off to send no traffic at all.
+- Some network security tools watch for regular check-ins to the same host. The 5-minute interval keeps this quiet, but it's the one pattern that could stand out.
+- A newly registered domain can be blocked by web filters for its first few weeks. `github.io` is almost always allowed.
+
+**Work-managed computers** are more likely to be limited by the computer's own policies than by the network:
+- **Browser policy** can turn off USB serial access for websites, block extension installs, or turn off Developer mode, which unpacked extensions need.
+- **USB device control** in security software can block unknown USB devices, including the light.
+- **Scripts:** a PowerShell execution policy or Constrained Language Mode can stop the Windows scripts (the latter blocks the serial-port code). macOS Gatekeeper can stop downloaded `.command` files.
+
+If you're unsure, ask your IT team before using it on a work computer.
+
+## Claude Code status light
+The light can also follow Claude Code: whether Claude is working or waiting for you, your usage limit and when it resets, and Claude service outages. It runs from Claude Code's status line and hooks, so it changes the light on its own while you work. Windows, macOS and Linux: see [claude/README.md](./claude/README.md).
+
+## Scripts
+Small files that each send one status to the light. Use them for double-click shortcuts without a browser, or to let other tools change the light: Task Scheduler or cron, a Slack integration, or Claude Code hooks. Each needs the light's serial port set once.
+
+### Windows Setup
+1. Download and unzip the Windows zip file ([win10](https://github.com/ck3r/status/raw/main/windows/status-light.zip) | [win11](https://github.com/ck3r/status/raw/main/windows/status-light-win11.zip)) containing
+    - red-dnd.bat
+    - green-available.bat
+    - blue-meeting.bat
+    - purple-away.bat
+2. Find the serial port of the LED
+    - Open terminal (`⊞ + R`, type `cmd` and press `Enter`) and run `mode` to return the serial ports
+    - Scroll until you see `Status for device COM##:`. This is the USB!
+    - Copy the port name `COM##`  
+    - add it to each of the command files by opening them in Notepad or similar and replacing `##`
+3. Double click any batch file to see the status light change
+### Mac Setup
+1. Download and unzip the [Mac zip file](https://github.com/ck3r/status/raw/main/mac/status-light.zip) containing
+    - red-dnd.command
+    - green-available.command
+    - blue-meeting.command
+    - purple-away.command
+2. Find the serial port of the LED
+    - Open terminal and run `ls /dev`
+    - Scroll until you see `/dev/cu.usbmodem####`
+    - Get the ending number `####`
+    - add it to the command files by opening in `nano` or similar code editor and replacing `##`
+3. Give executing access to each command
+    - In terminal, `cd` the directory containing the command files
+        - `chmod a+x red-dnd.command`
+        - `chmod a+x green-available.command`
+        - `chmod a+x blue-meeting.command`
+        - `chmod a+x purple-away.command`
+4. Set up the files to always open in terminal
+    - In the File Explorer, select `options` and then `open with`, then select `terminal`
+    - Click yes through the following popups
+5. Double click any command file to see the status light change
+    - The command does not currently execute silently, a terminal window opens every time a command is clicked. These can be closed at any time.
+### Linux Setup
+If you are on Linux, you know what to do... Here is [some documentation](https://www.fit-iot.com/forum/viewtopic.php?f=175&t=6335&p=21219&hilit=linux#p21219) to get started on your DIY journey.
+#### Ubuntu Setup
+Welcome, DIY adventure penguin! 🐧 - noot noot!
+1. Install minicom ([doc](https://help.ubuntu.com/community/Minicom)) `sudo apt-get install minicom`
+2. Find the serial port name `dmesg | grep tty` and copy it for step 3 (eg. ttyS0 or ttyACM0)
+3. `sudo minicom -s`, choose `A - Serial Device` and set it to `/dev/PASTE_SERIAL_PORT`
+4. Exit minicom via `ctrl + A` then `X`, then run `sudo minicom` then simply enter `#hexcode` to change status
+    - Red (DND) `B#FF0000-0600#000000-0200`
+    - Green (available) `#00FF00`
+    - Purple (away) `#FF0066`
+    - Blue (meeting) `#00FFFF`
+## Development
+The web app already covers several of these for manual use: it finds the port automatically, runs silently on every OS, installs as a light desktop app, and has the yellow, party and police statuses. The items below are for the scripts.
+### Windows
+- Fetch serial port automatically on startup
+- Add port number to batch files automatically on startup
+- Refactor into a light desktop app
+### Mac
+- Execute commands silently
+- Fetch serial port automatically on startup
+- Add port number to command files automatically on startup
+- Preset the execute access
+- Default open files with terminal (consider other filetypes)
+- Refactor into a light MacOS app
+### Slack Integration
+Change status light depending on your slack status
+### Future Status Options
+- Setting schedules
+- RGB cycle (party)
+- yellow
+- yellow pulsing
+- red-blue (police)
+- random ("screensaver")
+- pulse intervals
+- pulsing between statuses

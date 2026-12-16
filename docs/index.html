@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--
+  Security policy. GitHub Pages can't send headers, so it's set here:
+  only this site's own scripts, styles and images (plus generated favicons),
+  network access only to this site and status.claude.com, and Trusted Types so
+  no string can ever be turned into HTML or script.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://status.claude.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types sw">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Set your fit-statUSB status light from the browser: do not disturb, available, in a meeting, away, or any color.">
+<title>Status light</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" id="favicon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="search" type="application/opensearchdescription+xml" title="Status light" href="opensearch.xml">
+<meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161615" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main id="app">
+  <h1>Status light</h1>
+  <p class="sub">Set your fit-statUSB light from the browser. Works in Chrome and Edge on Windows, macOS, Linux and ChromeOS.</p>
+
+  <noscript><div class="banner bad show">This page needs JavaScript to talk to the light.</div></noscript>
+  <div id="unsupported" class="banner bad" role="alert">
+    This browser can't talk to USB serial devices. Open this page in Chrome or Edge on a computer.
+    Or <a href="?demo">try the demo</a> without a light.
+  </div>
+  <div id="outage" class="banner warn" role="status"></div>
+  <div id="error" class="banner bad" role="alert"></div>
+
+  <section class="card">
+    <div class="row">
+      <div id="bulb" class="bulb" aria-hidden="true"></div>
+      <div class="grow">
+        <div class="now-label" id="nowLabel">No status set</div>
+        <div class="conn" id="conn"><span class="dot"></span><span id="connText">Not connected</span></div>
+      </div>
+      <div class="actions">
+        <button id="pipBtn" class="hidden" type="button" title="Keep a small always-on-top controller open">Pop out</button>
+        <button id="installBtn" class="hidden" type="button" title="Install as an app">Install app</button>
+        <button id="connectBtn" class="primary" type="button">Connect light</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Status</h2>
+    <div class="grid" id="statuses"></div>
+    <div class="row custom">
+      <input type="color" id="customColor" value="#ff8800" aria-label="Custom color">
+      <button id="customBtn" type="button">Set custom color</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Claude outages</h2>
+    <label class="check">
+      <input type="checkbox" id="watch">
+      <span>Flash red and blue while Claude has a partial or major outage
+        <span class="muted small block">Checks <a href="https://status.claude.com" target="_blank" rel="noopener noreferrer">status.claude.com</a> every 5 minutes while this tab is open, then goes back to your status when it's over.</span>
+      </span>
+    </label>
+    <p class="muted small mt-sm" id="watchInfo"></p>
+    <div id="demoTools" class="row mt hidden">
+      <button id="simOutage" type="button">Simulate outage</button>
+      <button id="simClear" type="button">Simulate all clear</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Change it from the address bar</h2>
+    <p class="small mb-sm">Any link to this page with <code>?s=</code> sets the light, for example
+      <a id="exampleLink" href="?s=dnd"><code>?s=dnd</code></a>. Add it as a browser shortcut and type <code>status dnd</code> in the address bar:</p>
+    <ol class="steps small">
+      <li>Chrome: Settings → Search engine → Manage search engines and site search. Edge: Settings → Privacy, search, and services → Address bar and search → Manage search engines.</li>
+      <li>Next to <b>Site search</b>, click <b>Add</b>.</li>
+      <li>Name <code>Status light</code>, shortcut <code>status</code>, URL <code id="searchUrl"></code> <button id="copyUrl" class="tiny" type="button">Copy</button></li>
+    </ol>
+    <table class="cmds mt">
+      <tr><td><code>dnd</code> <code>busy</code></td><td>Do not disturb</td></tr>
+      <tr><td><code>available</code> <code>free</code></td><td>Available</td></tr>
+      <tr><td><code>meeting</code> <code>call</code></td><td>In a meeting</td></tr>
+      <tr><td><code>away</code> <code>brb</code></td><td>Away</td></tr>
+      <tr><td><code>yellow</code> <code>party</code> <code>police</code> <code>off</code></td><td>Those statuses</td></tr>
+      <tr><td><code>orange</code> <code>hotpink</code> <code>ff8800</code></td><td>Any CSS color name or hex code, solid</td></tr>
+    </table>
+    <p class="muted small mt-sm">Installed as an app? Right-click its icon for Do not disturb, Available, In a meeting and Away.</p>
+  </section>
+
+  <section class="card">
+    <h2>Activity</h2>
+    <pre id="log"></pre>
+  </section>
+
+  <p class="muted small">
+    Nothing is sent anywhere except to your light, plus the optional check of status.claude.com.
+    The page only opens the light for a moment to change it, so other programs can share the light;
+    whichever changes it last wins.
+  </p>
+</main>
+</body>
+</html>
