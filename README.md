@@ -199,17 +199,23 @@ The light can also follow Claude Code: whether Claude is working or waiting for 
 Small files that each send one status to the light. Use them for double-click shortcuts without a browser, or to let other tools change the light: Task Scheduler or cron, a Slack integration, or Claude Code hooks. Each needs the light's serial port set once.
 
 ### Windows Setup
-1. Download and unzip the Windows zip file ([win10](https://github.com/ck3r/status/raw/main/windows/status-light.zip) | [win11](https://github.com/ck3r/status/raw/main/windows/status-light-win11.zip)) containing
-    - red-dnd.bat
-    - green-available.bat
-    - blue-meeting.bat
-    - purple-away.bat
+1. Download and unzip the [Windows zip file](https://github.com/ck3r/status/raw/main/windows/status-light.zip) containing
+    - _config.bat (the light's serial port)
+    - red.bat (do not disturb)
+    - green.bat (available)
+    - blue.bat (in a meeting)
+    - purple.bat (away)
+    - yellow.bat
+    - red-blue.bat (police)
+    - party.bat
 2. Find the serial port of the LED
     - Open terminal (`⊞ + R`, type `cmd` and press `Enter`) and run `mode` to return the serial ports
     - Scroll until you see `Status for device COM##:`. This is the USB!
-    - Copy the port name `COM##`  
-    - add it to each of the command files by opening them in Notepad or similar and replacing `##`
+    - Copy the port name, for example `COM5`
+    - Open `_config.bat` in Notepad or similar and replace `COM8` with your port. The other files read it from there.
 3. Double click any batch file to see the status light change
+
+The older four-file version (`red-dnd.bat`, `green-available.bat`, `blue-meeting.bat`, `purple-away.bat`) is still in [status-light-win11_old.zip](https://github.com/ck3r/status/raw/main/windows/status-light-win11_old.zip).
 ### Mac Setup
 1. Download and unzip the [Mac zip file](https://github.com/ck3r/status/raw/main/mac/status-light.zip) containing
     - red-dnd.command
@@ -220,7 +226,7 @@ Small files that each send one status to the light. Use them for double-click sh
     - Open terminal and run `ls /dev`
     - Scroll until you see `/dev/cu.usbmodem####`
     - Get the ending number `####`
-    - add it to the command files by opening in `nano` or similar code editor and replacing `##`
+    - add it to the command files by opening in `nano` or similar code editor and replacing `####`
 3. Give executing access to each command
     - In terminal, `cd` the directory containing the command files
         - `chmod a+x red-dnd.command`

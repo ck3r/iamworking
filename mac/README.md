@@ -8,7 +8,7 @@
     - Open terminal and run `ls /dev`
     - Scroll until you see `/dev/cu.usbmodem####`
     - Get the ending number `####`
-    - add it to the command files by opening in `nano` or similar code editor
+    - add it to the command files by opening in `nano` or similar code editor and replacing `####`
 3. Give executing access to each command
     - In terminal, `cd` the directory containing the command files
         - `chmod a+x red-dnd.command`
