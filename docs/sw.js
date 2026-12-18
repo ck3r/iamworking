@@ -2,7 +2,7 @@
 // Pages and files are fetched fresh when online (so updates show up right away) and
 // served from the cache when offline. Only this site's own files are ever cached;
 // status.claude.com and anything else cross-origin is left alone.
-const CACHE = 'status-light-v8';
+const CACHE = 'status-light-v9';
 const FILES = [
   './',
   './index.html',
@@ -16,7 +16,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -36,7 +36,9 @@ self.addEventListener('fetch', e => {
   // Pages are stored under their path only, so ?s=dnd links work offline too.
   const key = req.mode === 'navigate' ? new Request(url.origin + url.pathname) : req;
   e.respondWith(
-    fetch(req)
+    // GitHub Pages lets browsers reuse a file for 10 minutes. Ask every time instead, or an update
+    // could mix new files with old ones. Unchanged files aren't downloaded again.
+    fetch(req, { cache: 'no-cache' })
       .then(res => {
         if (res.ok && res.type === 'basic') {
           const copy = res.clone();

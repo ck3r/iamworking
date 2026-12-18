@@ -63,6 +63,8 @@ No frameworks, no build step and no dependencies: plain JavaScript, HTML and CSS
 
 The page remembers the light and your last status. Next time, just open it: it reconnects on its own and puts your last status back on the light. If you set a status before the light is connected, the page keeps it and sends it as soon as you connect.
 
+**More than one light?** Allow each one once with **Connect light** (then **Add light**). After that the page shows a button for each, and one click switches between them. The light you switch to shows your current status right away; the other keeps what it had. Lights of the same model look identical to the browser, so they're just called Light 1 and Light 2, and the two may swap after you restart the browser or replug a light. If the wrong one changes, click the other button.
+
 If the light doesn't respond, unplug it and plug it back in, then click **Connect light** again. Only one program can talk to the light at a time, so close any serial terminal that has it open.
 
 The tab's icon and title follow the light, blinking included, so you can see your status from the tab strip. With "reduce motion" turned on in your system settings, the on-screen previews hold still; the light itself still blinks.
@@ -302,7 +304,8 @@ The web app already covers several of these for manual use: it finds the port au
 Change status light depending on your slack status
 ### Multiple lights
 Everything drives one light at a time today. Supporting several would mean:
-- Web app and extension: remember which lights were picked and send each status to all of them, or to a chosen one. Today the extension's popup and address-bar window use the first light the browser allows, and the web app reconnects on its own only when one light is allowed.
+- Web app: send each status to all lights, or a different one to each. Switching between them already works.
+- Extension: choose between lights. Today its popup and address-bar window use the first light the browser lists.
 - Claude Code scripts: accept a list of ports. Auto-detect gives up when it finds more than one.
 - Batch and command files: a list of ports in the config.
 ### Agent status light

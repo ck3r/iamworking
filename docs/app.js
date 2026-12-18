@@ -50,6 +50,7 @@ function h(doc, tag, props = {}, ...children) {
 
 // ---- state ----------------------------------------------------------------
 let port = null;
+let lights = [];                             // the attached lights this site may use
 let chosen = loadChosen();                   // { id, name, cmd }
 let outage = null;                           // { description } while an outage is on
 let outageDismissed = false;
@@ -130,12 +131,14 @@ REDUCED_MOTION.addEventListener('change', () => { const w = effective(); preview
 document.addEventListener('visibilitychange', () => { const w = effective(); preview(w && w.cmd); });
 
 // ---- serial ---------------------------------------------------------------
+let demoCount = 0;
 // A stand-in port for ?demo: records what would have been written.
 function demoPort() {
+  const n = ++demoCount;
   return {
     demo: true,
     writable: null,
-    async open() { this.writable = { getWriter: () => ({ write: async bytes => log('demo light <- ' + new TextDecoder().decode(bytes).trim()), releaseLock() {} }) }; },
+    async open() { this.writable = { getWriter: () => ({ write: async bytes => log(`demo light ${n} <- ` + new TextDecoder().decode(bytes).trim()), releaseLock() {} }) }; },
     async close() { this.writable = null; },
     getInfo: () => ({}),
   };
@@ -152,7 +155,21 @@ function writeLight(cmd) {
   return job;
 }
 
+// Two lights of the same model look identical to the browser, so they're numbered in the order
+// it lists them. A light keeps its number while this page is open.
+const lightNumbers = new Map();
+function lightNumber(p) {
+  if (!lightNumbers.has(p)) {
+    const used = new Set(lights.map(x => lightNumbers.get(x)));
+    let n = 1;
+    while (used.has(n)) n++;
+    lightNumbers.set(p, n);
+  }
+  return lightNumbers.get(p);
+}
+
 function portName(p) {
+  if (lights.length > 1) return `Light ${lightNumber(p)}`;
   if (p.demo) return 'Demo light';
   const i = p.getInfo ? p.getInfo() : {};
   const hex = n => (n || 0).toString(16).padStart(4, '0');
@@ -169,11 +186,45 @@ function setConn(state, text) {
     c.title = text;
   }
   $('connText').textContent = text;
-  $('connectBtn').textContent = state === 'ok' ? 'Change light' : 'Connect light';
+  renderLights();
+}
+
+// One button per light, whenever there's another light to switch to.
+function renderLights() {
+  const others = lights.some(p => p !== port);
+  $('lights').classList.toggle('hidden', !others);
+  $('lights').replaceChildren(...(others ? lights : []).map(p => {
+    const b = h(document, 'button', { type: 'button' }, `Light ${lightNumber(p)}`);
+    b.setAttribute('aria-pressed', String(p === port));
+    b.addEventListener('click', () => usePort(p, 'Switched'));
+    return b;
+  }));
+  $('connectBtn').textContent = others ? 'Add light' : port ? 'Change light' : 'Connect light';
+}
+
+async function refreshLights() {
+  const found = DEMO ? lights : (await navigator.serial.getPorts()).filter(p => p.connected !== false);
+  lights = [...found];
+  for (const p of [...lightNumbers.keys()]) if (!lights.includes(p)) lightNumbers.delete(p);
+  lights.forEach(lightNumber);
+  // Remembered by position, the only thing that tells two lights apart. The browser may list them
+  // in another order after it restarts or a light is plugged in again.
+  if (lights.includes(port)) store.set('light', { index: lights.indexOf(port), count: lights.length });
+  lights.sort((a, b) => lightNumber(a) - lightNumber(b));
+  renderLights();
+}
+
+// The light to use when the page opens: the only one, or the one used last.
+function rememberedLight() {
+  if (lights.length === 1) return lights[0];
+  const saved = store.get('light', null);
+  return (saved && saved.count === lights.length && lights[saved.index]) || null;
 }
 
 async function usePort(p, how) {
   port = p;
+  await refreshLights();
+  if (port !== p) return;   // another light was picked meanwhile
   setConn('ok', `Connected: ${portName(p)}`);
   log(`${how}: ${portName(p)}`);
   showError('');
@@ -467,7 +518,7 @@ async function init() {
     $('demoTools').classList.remove('hidden');
     $('simOutage').addEventListener('click', () => setOutage({ description: 'Major System Outage (simulated)' }));
     $('simClear').addEventListener('click', () => setOutage(null));
-    $('connectBtn').addEventListener('click', () => usePort(demoPort(), 'Connected'));
+    $('connectBtn').addEventListener('click', () => { const p = demoPort(); lights.push(p); usePort(p, 'Connected'); });
     log('demo mode: nothing is sent to a real light');
   } else if (!('serial' in navigator)) {
     $('unsupported').classList.add('show');
@@ -475,11 +526,15 @@ async function init() {
   } else {
     $('connectBtn').addEventListener('click', connect);
     // Reconnect to a light this site was allowed to use before.
-    const ports = await navigator.serial.getPorts();
-    if (ports.length === 1) await usePort(ports[0], 'Reconnected');
-    navigator.serial.addEventListener('connect', e => { if (!port || port === e.target) usePort(e.target, 'Plugged in'); });
-    navigator.serial.addEventListener('disconnect', e => {
+    await refreshLights();
+    const last = rememberedLight();
+    if (last) await usePort(last, 'Reconnected');
+    else if (lights.length) setConn('', 'Choose a light');
+    navigator.serial.addEventListener('connect', e => { if (!port || port === e.target) usePort(e.target, 'Plugged in'); else refreshLights(); });
+    navigator.serial.addEventListener('disconnect', async e => {
       if (e.target === port) { port = null; lastSent = null; setConn('err', 'Light unplugged'); log('light unplugged'); }
+      await refreshLights();
+      if (port) setConn('ok', `Connected: ${portName(port)}`);
     });
   }
 

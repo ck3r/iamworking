@@ -68,6 +68,9 @@ h2 { font-size: 15px; margin: 0 0 12px; }
 .conn.ok .dot { background: #2fa84f; }
 .conn.err .dot { background: #d33; }
 
+.lights { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.lights [aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+
 button {
   font: inherit; cursor: pointer;
   border: 1px solid var(--line);
