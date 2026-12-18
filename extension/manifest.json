@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Status light",
+  "name": "iamwork.ing",
   "version": "1.0.1",
   "description": "Set your fit-statUSB status light from the toolbar, or type \"status dnd\" in the address bar.",
   "homepage_url": "https://github.com/ck3r/iamworking",
@@ -12,7 +12,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "Status light",
+    "default_title": "iamwork.ing",
     "default_popup": "popup.html",
     "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
   },

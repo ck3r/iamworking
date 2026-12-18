@@ -1,6 +1,6 @@
 {
-  "name": "Status light",
-  "short_name": "Status",
+  "name": "iamwork.ing",
+  "short_name": "iamwork.ing",
   "description": "Set your fit-statUSB status light from the browser.",
   "id": "./",
   "start_url": "./",

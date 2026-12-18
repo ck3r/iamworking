@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
-  <ShortName>Status light</ShortName>
+  <ShortName>iamwork.ing</ShortName>
   <Description>Set your status light, e.g. "dnd", "away" or a color name.</Description>
   <InputEncoding>UTF-8</InputEncoding>
   <Image width="192" height="192" type="image/png">https://iamwork.ing/icons/icon-192.png</Image>

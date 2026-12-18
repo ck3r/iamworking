@@ -48,14 +48,14 @@ async function refreshIcon() {
   if (!chosen) {
     await chrome.action.setIcon({ path: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' } });
     await chrome.action.setBadgeText({ text: '' });
-    await chrome.action.setTitle({ title: 'Status light' });
+    await chrome.action.setTitle({ title: 'iamwork.ing' });
     return;
   }
   const preset = STATUSES.find(s => s.id === chosen.id);
   await chrome.action.setIcon({ imageData: iconData([mainColor(chosen.cmd)]) });
   await chrome.action.setBadgeText({ text: preset ? preset.badge : '' });
   await chrome.action.setBadgeBackgroundColor({ color: '#444' });
-  await chrome.action.setTitle({ title: `${chosen.name} · Status light` });
+  await chrome.action.setTitle({ title: `${chosen.name} · iamwork.ing` });
 }
 
 // The popup animates the icon while it's open; put the steady icon back when it closes.
@@ -91,7 +91,7 @@ async function checkClaude() {
         type: 'basic',
         iconUrl: 'icons/icon-128.png',
         title: 'Claude outage',
-        message: `${result.description}. The status light icon will go back to normal when it's over.`,
+        message: `${result.description}. The iamwork.ing icon will go back to normal when it's over.`,
         priority: 1,
       });
     }
@@ -128,7 +128,7 @@ chrome.omnibox.onInputEntered.addListener(async text => {
   const r = resolveCommand(text);
   if (!r) {
     chrome.notifications.create({
-      type: 'basic', iconUrl: 'icons/icon-128.png', title: 'Status light',
+      type: 'basic', iconUrl: 'icons/icon-128.png', title: 'iamwork.ing',
       message: `Unknown status. ${HELP}.`,
     });
     return;

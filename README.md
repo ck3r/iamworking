@@ -1,5 +1,5 @@
-# Status light
-A small USB light on your desk that tells people whether you're free, busy, in a meeting or away. Set it from your browser, a toolbar button or a script, or let [Claude Code](#claude-code-status-light) set it while it works.
+# iamwork.ing
+A status light: a small USB light on your desk that tells people whether you're free, busy, in a meeting or away. Set it from your browser, a toolbar button or a script, or let [Claude Code](#claude-code-status-light) set it while it works.
 
 **[Try the demo, no light needed](https://iamwork.ing/?demo)** · [Open the web app](https://iamwork.ing/) · [Browser extension](#browser-extension) · [Claude Code light](#claude-code-status-light) · [How it's built](#how-its-built)
 
@@ -98,7 +98,7 @@ Any link to the page with `?s=` sets the light, for example `https://iamwork.ing
    - Brave: go to `brave://settings/searchEngines`, or Settings → Search engine → **Manage search engines and site search**.
 2. Next to **Site search**, click **Add**.
 3. Fill in:
-   - Name: `Status light`
+   - Name: `iamwork.ing`
    - Shortcut: `status`
    - URL: `https://iamwork.ing/?s=%s` (the page has a **Copy** button for this URL). If you host it yourself, use your own address with `?s=%s` on the end.
 4. Click **Add**.
@@ -107,7 +107,7 @@ If you've visited the page before, Chrome may already list it under **Inactive s
 
 **Use it:**
 1. Click the address bar, or press `Ctrl+L` (`Cmd+L` on a Mac).
-2. Type `status`, then press **Space** or **Tab**. The address bar shows "Search Status light".
+2. Type `status`, then press **Space** or **Tab**. The address bar shows "Search iamwork.ing".
 3. Type a status or color, for example `dnd`, and press **Enter**.
 
 The page opens in the current tab and sets the light. You can leave that tab open or close it; the light keeps the status either way.
@@ -156,11 +156,11 @@ The same controls in your browser's toolbar, for Chrome, Edge and Brave. It live
 2. Unzip it somewhere it can stay, such as `Documents\status-light-extension`. The browser runs the extension from that folder, so if you delete or move it, the extension stops working. Avoid Downloads, which some cleanup tools empty.
 3. Open `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`) and turn on **Developer mode** (top right in Chrome and Brave, left side in Edge).
 4. Click **Load unpacked** and pick the unzipped `status-light-extension` folder, the one that contains `manifest.json`.
-5. Click the puzzle-piece icon in the toolbar and pin **Status light**. Click it, then **Connect light**, and pick the fit-statUSB.
+5. Click the puzzle-piece icon in the toolbar and pin **iamwork.ing**. Click it, then **Connect light**, and pick the fit-statUSB.
 
 To check the download, compare its SHA-256 with the one on the release page. In PowerShell: `Get-FileHash status-light-extension-v1.0.1.zip`. On Mac or Linux: `shasum -a 256 status-light-extension-v1.0.1.zip`.
 
-**Updating:** unpacked extensions don't update on their own. Download the new zip, unzip it over the same folder (replace the files), then click the reload icon on the Status light card in `chrome://extensions`. Your status and settings are kept.
+**Updating:** unpacked extensions don't update on their own. Download the new zip, unzip it over the same folder (replace the files), then click the reload icon on the iamwork.ing card in `chrome://extensions`. Your status and settings are kept.
 
 **Good to know about unpacked extensions:**
 - Chrome may show a "Disable developer mode extensions" message when it starts. Choose to keep it (close the message); clicking **Disable** turns the extension off until you turn it back on in `chrome://extensions`.
@@ -173,7 +173,7 @@ To check the download, compare its SHA-256 with the one on the release page. In 
 - **Open in a tab** at the bottom of the menu gives the same controls in a full tab.
 - Tick **Alert me during Claude outages** to have the icon turn red and blue, with one notification, while status.claude.com reports a Claude Code outage. Unlike the web app, the extension can't flash the light itself during an outage: browsers don't let an extension's background reach USB devices, only its open windows.
 
-**Permissions:** storage (your status and settings), alarms (the outage check every 5 minutes), notifications (the outage alert). It can't read or change any website, and asks for no site access. The USB device is granted separately when you pick the light, and can be removed at `chrome://extensions` → Status light → Details → Site settings.
+**Permissions:** storage (your status and settings), alarms (the outage check every 5 minutes), notifications (the outage alert). It can't read or change any website, and asks for no site access. The USB device is granted separately when you pick the light, and can be removed at `chrome://extensions` → iamwork.ing → Details → Site settings.
 
 **Developing:** run the tests with `node --test` (Node 22 or later; no install needed). `extension/core.js` is a copy of `docs/core.js`. After changing the web app's core, run `node tools/sync-core.mjs` (or `--check` to verify). Icons come from `python tools/make-icons.py extension/icons 16,32,48,128`.
 

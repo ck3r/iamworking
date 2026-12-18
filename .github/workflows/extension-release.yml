@@ -41,7 +41,7 @@ jobs:
           SHA256: ${{ steps.pkg.outputs.sha256 }}
         run: |
           cat > notes.md <<EOF
-          Status light browser extension ${VERSION}, for Chrome, Edge and Brave.
+          iamwork.ing browser extension ${VERSION}, for Chrome, Edge and Brave.
 
           **Install**
           1. Download \`$(basename "$ZIP")\` below and unzip it somewhere it can stay (not Downloads).

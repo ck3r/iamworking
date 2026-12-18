@@ -106,8 +106,12 @@ function preview(cmd) {
     return;
   }
   const steps = parseCmd(cmd);
+  // While this tab is in the background, browsers slow its timers to once a second, and after
+  // a few minutes to once a minute, so a blinking tab icon could sit on its dark step and look
+  // like "off". There the icon holds the steady color; the pop-out, if open, still blinks.
+  const hidden = document.visibilityState === 'hidden';
   // With reduced motion, show the sequence's first lit color instead of blinking.
-  const animate = steps.length > 1 && !REDUCED_MOTION.matches;
+  const animate = steps.length > 1 && !REDUCED_MOTION.matches && (!hidden || !!pipWin);
   const still = steps.find(s => s.color !== '#000000') || steps[0];
   let i = 0;
   const tick = () => {
@@ -117,12 +121,13 @@ function preview(cmd) {
       bulb.style.backgroundColor = c;
       bulb.style.boxShadow = c === '#000000' ? 'none' : `0 0 24px ${c}`;
     }
-    setFavicon(faviconFor(c));
+    setFavicon(faviconFor(hidden ? still.color : c));
     if (animate) { previewTimer = setTimeout(tick, steps[i].ms); i = (i + 1) % steps.length; }
   };
   tick();
 }
 REDUCED_MOTION.addEventListener('change', () => { const w = effective(); preview(w && w.cmd); });
+document.addEventListener('visibilitychange', () => { const w = effective(); preview(w && w.cmd); });
 
 // ---- serial ---------------------------------------------------------------
 // A stand-in port for ?demo: records what would have been written.
@@ -220,7 +225,7 @@ function docs() { return pipWin ? [document, pipWin.document] : [document]; }
 
 function renderNow() {
   const want = effective();
-  document.title = want ? `${want.name} · Status light` : 'Status light';
+  document.title = want ? `${want.name} · iamwork.ing` : 'iamwork.ing';
   for (const d of docs()) {
     d.getElementById('nowLabel').textContent = want ? want.name : 'No status set';
     for (const b of d.querySelectorAll('.status')) {
@@ -295,7 +300,7 @@ async function togglePip() {
     return;
   }
   const d = win.document;
-  d.title = 'Status light';
+  d.title = 'iamwork.ing';
   d.head.append(h(d, 'link', { rel: 'stylesheet', href: new URL('app.css', document.baseURI).href }));
   d.body.className = 'pip';
   const grid = h(d, 'div', { className: 'pipgrid' }, ...STATUSES.map(s => statusButton(d, s, true)));

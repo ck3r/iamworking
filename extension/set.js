@@ -18,7 +18,7 @@ async function run() {
   $('bulb').style.boxShadow = color === '#000000' ? 'none' : `0 0 18px ${color}`;
   if (!('serial' in navigator)) return done('Not supported', "This browser can't talk to USB serial devices.");
   const ports = await navigator.serial.getPorts();
-  if (!ports.length) return done('Connect the light first', 'Click the Status light icon in the toolbar, then Connect light.');
+  if (!ports.length) return done('Connect the light first', 'Click the iamwork.ing icon in the toolbar, then Connect light.');
   try {
     await writeToPort(ports[0], r.cmd);
   } catch (e) {
