@@ -118,9 +118,13 @@ function withTimeout(promise, ms, what) {
   ]).finally(() => clearTimeout(t));
 }
 
+// The light's own fade between colors, on top of each step's time.
+export const FADE_MS = 300;
+
 // Write one validated command to a Web Serial port, opening it only for the moment of writing
 // so other programs can share the light. Retries briefly if the port is busy.
-export async function writeToPort(port, cmd, { timeoutMs = 3000, attempts = 3 } = {}) {
+// `onSent` is called with the command as soon as it's written, which is when the light starts on it.
+export async function writeToPort(port, cmd, { onSent = () => {}, timeoutMs = 3000, attempts = 3 } = {}) {
   if (!isValidCmd(cmd)) throw new Error('refusing to send an invalid command');
   if (!port) throw new Error('connect the light first');
   let lastErr;
@@ -130,6 +134,7 @@ export async function writeToPort(port, cmd, { timeoutMs = 3000, attempts = 3 } 
       const w = port.writable.getWriter();
       try { await withTimeout(w.write(new TextEncoder().encode(cmd + '\n')), timeoutMs, 'writing to the light'); }
       finally { w.releaseLock(); }
+      onSent(cmd);
       await port.close();
       return;
     } catch (e) {

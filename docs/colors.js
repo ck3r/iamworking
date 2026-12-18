@@ -40,26 +40,3 @@ export function paintMark(el, cmd) {
   if (lit.length > 1) el.style.setProperty('--mix', `conic-gradient(${lit.map((c, i) => `${c} ${i / lit.length}turn ${(i + 1) / lit.length}turn`)})`);
   return el;
 }
-
-// Show a command on a large area. Police and party flash several times a second, which is fine
-// for a small LED, but flashing a large area that fast can trigger seizures. So on screen every
-// step lasts at least half a second, and the very short dark gaps are skipped.
-const MIN_STEP_MS = 500;
-export function createGlow(el) {
-  let timer;
-  const show = c => { el.style.backgroundColor = c === DARK ? '' : screen(c); };
-  return (cmd, animate) => {
-    clearTimeout(timer);
-    if (!cmd) return show(DARK);
-    const all = parseCmd(cmd);
-    const steps = all.filter(s => s.color !== DARK || s.ms >= 100);
-    if (!animate || steps.length < 2) return show((all.find(s => s.color !== DARK) || all[0]).color);
-    let i = 0;
-    const tick = () => {
-      show(steps[i].color);
-      timer = setTimeout(tick, Math.max(MIN_STEP_MS, steps[i].ms));
-      i = (i + 1) % steps.length;
-    };
-    tick();
-  };
-}

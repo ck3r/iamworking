@@ -4,13 +4,46 @@ import { isValidCmd, MAX_NAME } from './core.js';
 
 const MAX_ENTRIES = 500;
 
-export const startOfDay = t => new Date(t).setHours(0, 0, 0, 0);
+// ---- time zones: `zone` is a name such as 'Asia/Tokyo', or undefined for the computer's own ----
+export function cleanZone(v) {
+  if (typeof v !== 'string' || !v) return undefined;
+  try { new Intl.DateTimeFormat('en', { timeZone: v }); return v; } catch { return undefined; }
+}
+
+const formats = new Map();
+// What a wall clock and calendar there show at a moment: { year, month (from 1), day, minute (of the day) }.
+export function wallTime(t, zone) {
+  let f = formats.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', { timeZone: zone, calendar: 'gregory', numberingSystem: 'latn', hourCycle: 'h23',
+      year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+    formats.set(zone, f);
+  }
+  const p = Object.fromEntries(f.formatToParts(t).map(x => [x.type, Number(x.value)]));
+  return { year: p.year, month: p.month, day: p.day, minute: p.hour * 60 + p.minute };
+}
+
+// The moment of a given minute of the day that `now` falls on there.
+function dayClock(now, zone) {
+  const d = wallTime(now, zone);
+  const asUTC = min => Date.UTC(d.year, d.month - 1, d.day, 0, min);
+  const offset = t => {
+    const w = wallTime(t, zone);
+    return Date.UTC(w.year, w.month - 1, w.day, 0, w.minute) - Math.floor(t / 60_000) * 60_000;
+  };
+  const exact = min => { const t = asUTC(min); return t - offset(t - offset(t)); };
+  const first = exact(0);
+  const changes = exact(24 * 60) - first !== 24 * 60 * 60_000;   // clocks go forward or back that day
+  return min => (changes ? exact(min) : first + min * 60_000);
+}
+
+export const startOfDay = (t, zone) => dayClock(t, zone)(0);
 
 // Entries are { t, name, cmd }, oldest first. Anything malformed, from another day or from the
 // future is dropped.
-export function cleanDay(saved, now) {
+export function cleanDay(saved, now, zone) {
   if (!Array.isArray(saved)) return [];
-  const from = startOfDay(now);
+  const from = startOfDay(now, zone);
   return saved
     .filter(x => x && Number.isFinite(x.t) && x.t >= from && x.t <= now
       && typeof x.name === 'string' && x.name.length <= MAX_NAME && isValidCmd(x.cmd))
@@ -19,8 +52,8 @@ export function cleanDay(saved, now) {
 }
 
 // Add a status, unless it's the one already showing.
-export function addEntry(saved, status, now) {
-  const day = cleanDay(saved, now);
+export function addEntry(saved, status, now, zone) {
+  const day = cleanDay(saved, now, zone);
   const last = day.at(-1);
   if (last && last.cmd === status.cmd && last.name === status.name) return day;
   return [...day, { t: now, name: status.name, cmd: status.cmd }].slice(-MAX_ENTRIES);
@@ -43,31 +76,37 @@ export function duration(ms) {
   return [m >= 60 && `${Math.floor(m / 60)} h`, m % 60 && `${m % 60} min`].filter(Boolean).join(' ');
 }
 
-// The day in 90-minute blocks, counted from 9:00: 18 slots of five minutes each, with the last
-// status in each slot, or null for none. The page shows a block as three columns of six, so time
-// runs down and every column is half an hour. Covers at least 9:00 to 18:00, and more if the day
-// started earlier or runs later.
+// Working hours in minutes after midnight, in half-hour steps so that every column stays whole.
+// Anything unusable in storage falls back to the default.
+export const WORKDAY = { on: true, start: 7 * 60 + 30, end: 17 * 60 + 30 };
+export function cleanWorkday(v) {
+  const ok = v && [v.start, v.end].every(m => Number.isInteger(m) && m % 30 === 0) && v.start >= 0 && v.start < v.end && v.end <= 24 * 60;
+  return { on: v?.on !== false, start: ok ? v.start : WORKDAY.start, end: ok ? v.end : WORKDAY.end };
+}
+
+// The day in 90-minute blocks from `start` to `end`, all of it unless told otherwise. A block is
+// 18 slots of five minutes each, with the last status in each slot, or null for none. The page
+// shows a block as three columns of six, so time runs down and every column is half an hour.
 const SLOTS = 18;
 const BLOCK_MIN = SLOTS * 5;
-const BASE_MIN = 9 * 60;
 
-export function blocks(day, now) {
-  const d = new Date(now);
-  const at = min => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, min).getTime();
-  const blockOf = t => Math.floor((new Date(t).getHours() * 60 + new Date(t).getMinutes() - BASE_MIN) / BLOCK_MIN);
-  const first = Math.min(0, blockOf(now), day.length ? blockOf(day[0].t) : 0);
-  const last = Math.max(5, blockOf(now));
-  return Array.from({ length: last - first + 1 }, (_, i) => {
-    const start = BASE_MIN + (first + i) * BLOCK_MIN;
+export function blocks(day, now, { start: first, end: last } = { start: 0, end: 24 * 60 }, zone) {
+  const at = dayClock(now, zone);
+  const { minute } = wallTime(now, zone);
+  return Array.from({ length: Math.ceil((last - first) / BLOCK_MIN) }, (_, i) => {
+    const start = first + i * BLOCK_MIN;
+    const stop = Math.min(start + BLOCK_MIN, last);   // the last block can be shorter
     return {
       t: at(start),
-      slots: Array.from({ length: SLOTS }, (_, k) => {
-        const t = at(start + k * 5), end = at(start + k * 5 + 5);
+      isNow: minute >= start && minute < stop,
+      slots: Array.from({ length: (stop - start) / 5 }, (_, k) => {
+        const from = start + k * 5, later = from > minute;
+        const end = at(from + 5);
         return {
-          t,
-          isNow: now >= t && now < end,
-          later: t > now,
-          entry: t > now ? null : day.findLast(x => x.t < end) || null,
+          t: at(from),
+          isNow: !later && minute < from + 5,
+          later,
+          entry: later ? null : day.findLast(x => x.t < end) || null,
         };
       }),
     };

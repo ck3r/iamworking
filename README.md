@@ -63,9 +63,9 @@ No frameworks, no build step and no dependencies: plain JavaScript, HTML and CSS
 
 The page remembers the light and your last status. Next time, just open it: it reconnects on its own and puts your last status back on the light. If you set a status before the light is connected, the page keeps it and sends it as soon as you connect.
 
-**More than one light?** Allow each one once with **Connect light** (then **Add light**). After that the page shows a button for each, and one click switches between them. The light you switch to shows your current status right away; the other keeps what it had. Lights of the same model look identical to the browser, so they're just called Light 1 and Light 2, and the two may swap after you restart the browser or replug a light. If the wrong one changes, click the other button.
+**More than one light?** Allow each one once with **connect light**, then **add light** in the menu under the dot. After that the menu under the dot at the top lists them, and one click switches between them. Each light keeps its own status, shown beside it in the menu: switching to a light brings its status back, and the other one keeps showing what it had. A newly added light takes your current status. Lights of the same model look identical to the browser, so they're just called Light 1 and Light 2, and the two may swap after you restart the browser or replug a light. If the wrong one changes, pick the other one.
 
-If the light doesn't respond, unplug it and plug it back in, then click **Connect light** again. Only one program can talk to the light at a time, so close any serial terminal that has it open.
+If the light doesn't respond, unplug it and plug it back in, then choose your status again. If it still isn't connected, pick it in the menu under the dot. Only one program can talk to the light at a time, so close any serial terminal that has it open.
 
 The tab's icon and title follow the light, blinking included, so you can see your status from the tab strip. Fast flashing, as in Police and Party, is slowed down on the page because it fills a large area; the light itself keeps its speed. With "reduce motion" turned on in your system settings, the on-screen previews hold still; the light itself still blinks.
 
@@ -91,8 +91,11 @@ With the page (or the installed app, or the pop-out) focused, press a single key
 ### Install as an app
 Open **Setup** and click **Install app**, or use the install icon in the address bar. You get a status light app with its own window that works offline. Right-click its taskbar or dock icon to jump straight to **Do not disturb**, **Available**, **In a meeting** or **Away**.
 
+### The bar
+The top of the page reads as an address, `iamwork.ing / dnd`, with your current status as its last part. Click it to change the status; the words in its menu are the same ones the short links use. The dot before it is your light: it shows the same color, in time with the light itself, and opens a menu to connect or add a light, switch between lights, and turn the light off and back on. The tab icon, the dial and the pop-out keep the same time; in a background tab the icon holds still.
+
 ### Today
-Below the dial is today's date and your day in 90-minute blocks. Each dot is five minutes, in the color of your status, and time runs down each column, so a column is half an hour. Rings are blinking statuses. It records changes made on the page, so it misses any made by the extension, the helper or a script. The history stays in your browser and is dropped when the day ends; **Clear today** removes it sooner.
+Below the dial is today's date and your day in 90-minute blocks. Each dot is five minutes, in the color of your status, and time runs down each column, so a column is half an hour. The current block stays beside the date; scroll to see earlier or later, or click **Expand** to see every block. The timeline shows your workday, 7:30 to 5:30 unless you change it in **Preferences**; the **Workday** button switches between that and all 24 hours. **Preferences** also hides the clock in the dial, which then fills with your color (blinking statuses stay a ring), and sets the time zone for the clock, date, timeline and workday. Rings are blinking statuses. It records changes made on the page, so it misses any made by the extension, the helper or a script. The history stays in your browser and is dropped when the day ends; **Clear today** removes it sooner. The wheel under the date shows how the day divides between the statuses you used; point at a slice for its time and share.
 
 ### Pop-out controller
 Click **Pop out** to get a small window that stays on top of everything else, with all nine statuses one click away. It closes when you close the page or app. Needs Chrome or Edge 116+ on a computer.
@@ -145,7 +148,7 @@ The same links work for bookmarks, desktop shortcuts, or anything that can open 
 Open **Setup** and tick the box under **Claude outages** to have the light flash red and blue while [Claude](https://status.claude.com) has a partial or major outage, then go back to your status. It checks every 5 minutes while the page is open.
 
 ### Run or host it yourself
-- The app lives in [`docs/`](./docs): `index.html` (page and security policy), `app.js`, `dial.js`, `colors.js`, `today.js`, `core.js` (shared with the extension), `app.css`, `pip.css` (the pop-out), `manifest.webmanifest`, `sw.js` (offline support), `opensearch.xml`, `404.html` and `404.js` (short links like `/dnd`) and `icons/`. No build step or dependencies.
+- The app lives in [`docs/`](./docs): `index.html` (page and security policy), `app.js`, `dial.js`, `colors.js`, `today.js`, `wheel.js`, `pulse.js`, `core.js` (shared with the extension), `app.css`, `pip.css` (the pop-out), `manifest.webmanifest`, `sw.js` (offline support), `opensearch.xml`, `404.html` and `404.js` (short links like `/dnd`) and `icons/`. No build step or dependencies.
 - Browsers only allow USB access on `https://` or `localhost`. To run it locally: `python -m http.server --directory docs`, then open http://localhost:8000.
 - Hosting (repo owner, once): Settings → Pages → Deploy from a branch → `main`, folder `/docs`. The custom domain comes from [`docs/CNAME`](./docs/CNAME) (`iamwork.ing`); once its DNS is set up and the certificate is issued, turn on **Enforce HTTPS**. GitHub then redirects `ck3r.github.io/iamworking` to `iamwork.ing`.
 - Self-hosting on your own domain: change `docs/CNAME` and the two addresses in `docs/opensearch.xml`. Short links like `/dnd` need a host that shows `404.html` for missing pages, with the app at the top of the domain.

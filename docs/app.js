@@ -5,9 +5,11 @@ import {
   STATUSES, OUTAGE_CMD, HEX_RE, MAX_NAME, isValidCmd, clip, parseCmd, sanitizeChosen,
   resolveCommand, drawLight, writeToPort, fetchClaudeStatus,
 } from './core.js';
-import { COLORS, colorStatus, blinks, paintMark, createGlow } from './colors.js';
+import { COLORS, colorStatus, blinks, paintMark, screen } from './colors.js';
+import { frameAt, steadyColor } from './pulse.js';
 import { createDial } from './dial.js';
-import { cleanDay, addEntry, totals, duration, blocks } from './today.js';
+import { drawWheel } from './wheel.js';
+import { cleanDay, addEntry, totals, duration, blocks, cleanWorkday, cleanZone, wallTime } from './today.js';
 
 // ---- refuse to run inside another site's frame (clickjacking) ----------------
 if (window.top !== window.self) {
@@ -53,6 +55,7 @@ function h(doc, tag, props = {}, ...children) {
 
 // ---- state ----------------------------------------------------------------
 let port = null;
+let zone = cleanZone(store.get('zone', null));   // the time zone to show, or undefined for the computer's own
 let lights = [];                             // the attached lights this site may use
 let chosen = loadChosen();                   // { id, name, cmd }
 let outage = null;                           // { description } while an outage is on
@@ -68,7 +71,7 @@ function loadChosen() {
 
 // ---- log & errors ---------------------------------------------------------
 function log(msg) {
-  const t = new Date().toLocaleTimeString();
+  const t = new Date().toLocaleTimeString([], { timeZone: zone });
   const el = $('log');
   el.textContent = (`${t}  ${msg}\n` + el.textContent).split('\n').slice(0, 60).join('\n');
 }
@@ -90,7 +93,14 @@ function faviconFor(color) {
   if (faviconCache.has(color)) return faviconCache.get(color);
   const cv = document.createElement('canvas');
   cv.width = cv.height = 64;
-  drawLight(cv.getContext('2d'), 64, color);
+  const g = cv.getContext('2d');
+  if (color === '#000000') drawLight(g, 64, color);   // unlit: a dark dot with a rim
+  else {                                              // the same plain dot as the one on the page
+    g.beginPath();
+    g.arc(32, 32, 26, 0, Math.PI * 2);
+    g.fillStyle = screen(color);
+    g.fill();
+  }
   const url = cv.toDataURL('image/png');
   faviconCache.set(color, url);
   return url;
@@ -101,39 +111,48 @@ function setFavicon(url) {
   favicon.href = url;
 }
 
-// ---- light preview: on-page light, pop-out bulb and favicon -------------------
-const glow = createGlow($('disc'));
-let previewTimer = null;
-function preview(cmd) {
-  clearTimeout(previewTimer);
-  glow(cmd, !REDUCED_MOTION.matches && document.visibilityState !== 'hidden');
-  if (!cmd) {
-    setFavicon(DEFAULT_FAVICON);
-    return;
-  }
-  const steps = parseCmd(cmd);
-  // While this tab is in the background, browsers slow its timers to once a second, and after
-  // a few minutes to once a minute, so a blinking tab icon could sit on its dark step and look
-  // like "off". There the icon holds the steady color; the pop-out, if open, still blinks.
-  const hidden = document.visibilityState === 'hidden';
-  // With reduced motion, show the sequence's first lit color instead of blinking.
-  const animate = steps.length > 1 && !REDUCED_MOTION.matches && (!hidden || !!pipWin);
-  const still = steps.find(s => s.color !== '#000000') || steps[0];
-  let i = 0;
-  const tick = () => {
-    const c = animate ? steps[i].color : still.color;
-    const bulb = pipWin && pipWin.document.getElementById('bulb');
-    if (bulb) {
-      bulb.style.backgroundColor = c;
-      bulb.style.boxShadow = c === '#000000' ? 'none' : `0 0 24px ${c}`;
-    }
-    setFavicon(faviconFor(hidden ? still.color : c));
-    if (animate) { previewTimer = setTimeout(tick, steps[i].ms); i = (i + 1) % steps.length; }
-  };
-  tick();
+// ---- the light's color on screen: the dial, the dot, the tab icon and the pop-out ---------------
+// They all follow one clock (pulse.js), started when the light itself starts on the command.
+let playing = null;                          // { cmd, sent, at }
+let pulseTimer = null;
+function preview(cmd, sent) {
+  // Without `sent` nothing was sent just now, so a blink that's already going keeps its rhythm.
+  if (!cmd) playing = null;
+  else if (sent || !playing || playing.cmd !== cmd) playing = { cmd, sent: sent || cmd, at: performance.now() };
+  pulse();
 }
-REDUCED_MOTION.addEventListener('change', () => { const w = effective(); preview(w && w.cmd); });
-document.addEventListener('visibilitychange', () => { const w = effective(); preview(w && w.cmd); });
+function pulse() {
+  clearTimeout(pulseTimer);
+  const hidden = document.visibilityState === 'hidden';
+  if (!playing) { paintLight(null); setFavicon(DEFAULT_FAVICON); return; }
+  const still = steadyColor(playing.cmd);
+  // In the background, browsers slow a tab's timers to once a second or less, so a blinking tab icon
+  // could sit on its dark step and look like "off". There the icon holds the steady color; the
+  // pop-out, if open, still blinks. With reduced motion nothing does.
+  const animate = !REDUCED_MOTION.matches && (!hidden || !!pipWin);
+  const { color, left } = animate ? frameAt(playing.sent, performance.now() - playing.at) : { color: still, left: Infinity };
+  paintLight(color);
+  setFavicon(faviconFor(hidden ? still : color));
+  if (left !== Infinity) pulseTimer = setTimeout(pulse, left + 1);
+}
+// Without the time in it, the dial looks like the small marks: filled when solid, a ring when blinking.
+function paintDial(color) {
+  $('disc').classList.toggle('filled', $('clock').hidden && !(playing && blinks(playing.cmd)));
+  $('disc').style.backgroundColor = color && color !== '#000000' ? screen(color) : '';
+}
+function paintLight(color) {
+  paintDial(color);
+  const lit = color && color !== '#000000' ? screen(color) : '';
+  $('dot').style.backgroundColor = lit;
+  $('dot').classList.toggle('dark', !lit);
+  const bulb = pipWin && pipWin.document.getElementById('bulb');
+  if (bulb) {
+    bulb.style.backgroundColor = lit || '#000000';
+    bulb.style.boxShadow = lit ? `0 0 24px ${lit}` : 'none';
+  }
+}
+REDUCED_MOTION.addEventListener('change', pulse);
+document.addEventListener('visibilitychange', pulse);
 
 // ---- serial ---------------------------------------------------------------
 let demoCount = 0;
@@ -152,12 +171,30 @@ function demoPort() {
 // Writes are queued so two quick clicks can't overlap on the port.
 let queue = Promise.resolve();
 function writeLight(cmd) {
+  const p = port;                // even if another light is picked while this waits its turn
   const job = queue.then(async () => {
-    await writeToPort(port, cmd);
-    if (!port.demo) log('light <- ' + cmd);
+    await writeToPort(p, cmd, { onSent: sent => { if (p === port) preview(cmd, sent); } });
+    if (!p.demo) log('light <- ' + cmd);
   });
   queue = job.catch(() => {});
   return job;
+}
+
+// Each light keeps its own status: { now, on }, where `on` is what "turn on" goes back to. Between
+// visits they're remembered by position, like the light used last (see refreshLights).
+const statusOf = new Map();                  // port -> { now, on }
+let order = [];                              // the lights as the browser listed them
+let choseWithoutLight = false;               // a status picked with no light connected is for the next one
+function saveStatuses() {
+  if (order.length && !DEMO) store.set('lightStatuses', order.map(p => statusOf.get(p) || null));
+}
+function loadStatuses() {
+  const saved = store.get('lightStatuses', null);
+  if (!Array.isArray(saved) || saved.length !== order.length) return;
+  order.forEach((p, i) => {
+    const now = sanitizeChosen(saved[i] && saved[i].now);
+    if (now) statusOf.set(p, { now, on: sanitizeChosen(saved[i].on) });
+  });
 }
 
 // Two lights of the same model look identical to the browser, so they're numbered in the order
@@ -194,22 +231,45 @@ function setConn(state, text) {
   renderLights();
 }
 
-// One button per light, whenever there's another light to switch to.
+// ---- the light menu, under the dot: which light, adding one, and on or off ----
+const canConnect = DEMO || 'serial' in navigator;
+let ready = false;                           // until the light used last has had its chance to reconnect
+function addLight() {
+  if (DEMO) { const p = demoPort(); lights.push(p); usePort(p, 'Connected'); } else connect();
+}
+const isOff = () => !chosen || chosen.id === 'off';
+const lastOn = () => (statusOf.get(port) || {}).on || sanitizeChosen(store.get('lastOn', null)) || STATUSES.find(s => s.id === 'available');
 function renderLights() {
-  const others = lights.some(p => p !== port);
-  $('lights').hidden = !others;
-  $('lights').replaceChildren(...(others ? lights : []).map(p => {
-    const b = h(document, 'button', { type: 'button' }, `Light ${lightNumber(p)}`);
-    b.setAttribute('aria-pressed', String(p === port));
-    b.addEventListener('click', () => usePort(p, 'Switched'));
-    return b;
+  const row = (label, act, { mark, current, peek } = {}) => {
+    const b = h(document, 'button', { type: 'button' }, mark || h(document, 'span', { className: 'gap' }),
+      h(document, 'span', { className: 'name' }, label), ...(peek ? [h(document, 'span', { className: 'peek' }, peek)] : []));
+    if (current) b.setAttribute('aria-current', 'true');
+    b.disabled = !!current;
+    b.addEventListener('click', () => { openMenu('light', false, true); act(); });
+    return h(document, 'li', {}, b);
+  };
+  const rule = () => h(document, 'li', { className: 'rule', attrs: { role: 'separator' } });
+  const paired = lights.map(p => row(`light ${lightNumber(p)}`, () => usePort(p, 'Switched'), {
+    current: p === port, peek: statusOf.has(p) ? crumbWord(statusOf.get(p).now) : '',
+    mark: paintMark(h(document, 'span'), statusOf.has(p) ? statusOf.get(p).now.cmd : null),
   }));
-  $('connectBtn').textContent = others ? 'Add light' : port ? 'Change light' : 'Connect light';
+  $('lightMenu').replaceChildren(
+    ...(paired.length ? paired : [h(document, 'li', { className: 'note' }, connState.text.toLowerCase())]),
+    ...(canConnect ? [row(lights.length ? 'add light' : 'connect light', addLight)] : []),
+    rule(),
+    isOff() ? row('turn on', () => choose(lastOn()), { peek: crumbWord(lastOn()) })
+      : row('turn off', () => choose(STATUSES.find(s => s.id === 'off'))));
+  $('lightBtn').setAttribute('aria-label', `Light menu. ${connState.text}`);
+  $('lightBtn').title = connState.text;
+  // Until a light is connected, the way to do it is in the bar too.
+  $('connectBtn').hidden = !ready || !canConnect || !!port;
+  $('connectBtn').textContent = lights.length ? 'Choose light' : 'Connect light';
 }
 
 async function refreshLights() {
   const found = DEMO ? lights : (await navigator.serial.getPorts()).filter(p => p.connected !== false);
   lights = [...found];
+  order = found;
   for (const p of [...lightNumbers.keys()]) if (!lights.includes(p)) lightNumbers.delete(p);
   lights.forEach(lightNumber);
   // Remembered by position, the only thing that tells two lights apart. The browser may list them
@@ -230,6 +290,13 @@ async function usePort(p, how) {
   port = p;
   await refreshLights();
   if (port !== p) return;   // another light was picked meanwhile
+  // Switching to a light brings back its own status. A new one takes the current status.
+  const own = statusOf.get(p);
+  if (own && (how === 'Switched' || how === 'Connected') && !choseWithoutLight) {
+    if (own.now.cmd !== (chosen && chosen.cmd) || own.now.name !== chosen.name) setChosen(own.now);
+  } else if (chosen) statusOf.set(p, { on: own && own.on, now: chosen });
+  choseWithoutLight = false;
+  saveStatuses();
   setConn('ok', `Connected: ${portName(p)}`);
   log(`${how}: ${portName(p)}`);
   showError('');
@@ -254,31 +321,105 @@ function effective() {
 async function apply({ force = false } = {}) {
   const want = effective();
   renderNow();
-  preview(want && want.cmd);
-  if (!want || !port) return;
-  if (!force && want.cmd === lastSent) return;
+  if (!want || !port || (!force && want.cmd === lastSent)) { preview(want && want.cmd); return; }
+  // The screen changes when the light does. If the light can't be reached, it doesn't wait for long.
+  const late = setTimeout(() => { const w = effective(); if (w && w.cmd === want.cmd) preview(want.cmd); }, 3000);
   try {
     await writeLight(want.cmd);
     lastSent = want.cmd;
     showError('');
   } catch (e) {
+    const w = effective();
+    preview(w && w.cmd);
     lastSent = null;
     showError(`Couldn't change the light: ${e.message}. If it was unplugged, plug it back in; if another program is using it, try again.`);
     log('error: ' + e.message);
+  } finally {
+    clearTimeout(late);
   }
 }
 
 function choose(s) {
   if (!s || !isValidCmd(s.cmd)) return;
-  chosen = { id: s.id, name: clip(s.name, MAX_NAME), cmd: s.cmd };
-  store.set('chosen', chosen);
-  store.set('today', addEntry(store.get('today', []), chosen, Date.now()));
-  showChosen();
+  const on = chosen && chosen.id !== 'off' ? chosen : null;         // what "turn on" goes back to
+  if (on) store.set('lastOn', on);
+  const now = { id: s.id, name: clip(s.name, MAX_NAME), cmd: s.cmd };
+  if (port) { statusOf.set(port, { now, on: on || (statusOf.get(port) || {}).on }); saveStatuses(); }
+  else choseWithoutLight = true;
+  setChosen(now);
   apply({ force: true });   // a click always resends, in case something else changed the light
+}
+// Make this the page's status, without sending it.
+function setChosen(status) {
+  chosen = status;
+  store.set('chosen', chosen);
+  store.set('today', addEntry(store.get('today', []), chosen, Date.now(), zone));
+  showChosen();
+}
+
+// ---- the trail at the top: iamwork.ing / dnd, which is also the status's own short link ----
+const crumbWord = s => (s.id && s.id !== 'custom' ? s.id : s.name.toLowerCase());
+function renderCrumb(want) {
+  $('crumbName').textContent = want ? crumbWord(want) : 'set status';
+  $('crumb').classList.toggle('unset', !want);
+  $('crumb').setAttribute('aria-label', want ? `Status: ${want.name}. Change it` : 'Set your status');
+  for (const b of $('crumbMenu').querySelectorAll('button')) {
+    b.disabled = !!chosen && chosen.id === b.dataset.id;
+    if (b.disabled) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+  }
+}
+// The bar's two menus. Each opens just below the bar with its rows straight under what opened it.
+const MENUS = {
+  light: { button: 'lightBtn', menu: 'lightMenu', from: 'dot', to: 'li:last-child button > :first-child' },
+  status: { button: 'crumb', menu: 'crumbMenu', from: 'crumbName', to: '.name' },
+};
+function openMenu(which, open, moveFocus = false) {
+  const button = $(MENUS[which].button), menu = $(MENUS[which].menu);
+  if (open === !menu.hidden) return;
+  if (open) for (const other of Object.keys(MENUS)) if (other !== which) openMenu(other, false);
+  menu.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+  if (!open) { if (moveFocus) button.focus(); return; }
+  menu.style.left = '0px';
+  const nav = menu.parentElement.getBoundingClientRect();
+  const left = $(MENUS[which].from).getBoundingClientRect().left - menu.querySelector(MENUS[which].to).getBoundingClientRect().left;
+  const room = document.documentElement.clientWidth - nav.left - menu.offsetWidth - 12;
+  menu.style.left = `${Math.round(Math.min(left, room))}px`;
+  menu.querySelector('button:enabled').focus({ preventScroll: true });
+}
+function buildMenus() {
+  $('crumbMenu').append(...STATUSES.map(s => {
+    const b = h(document, 'button', { type: 'button', dataset: { id: s.id } },
+      paintMark(h(document, 'span'), s.cmd), h(document, 'span', { className: 'name' }, s.id),
+      ...(s.name.toLowerCase() === s.id ? [] : [h(document, 'span', { className: 'peek' }, s.name.toLowerCase())]));
+    b.addEventListener('click', () => { openMenu('status', false, true); choose(s); });
+    return h(document, 'li', {}, b);
+  }));
+  for (const [which, { button, menu }] of Object.entries(MENUS)) {
+    $(button).addEventListener('click', () => openMenu(which, $(menu).hidden));
+    $(menu).addEventListener('keydown', e => {
+      const all = [...$(menu).querySelectorAll('button:enabled')], i = all.indexOf(document.activeElement);
+      const to = { ArrowDown: i + 1, ArrowUp: i - 1 + all.length, Home: 0, End: all.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      all[to % all.length].focus();
+    });
+  }
+  const nav = $('crumbMenu').parentElement;
+  const close = moveFocus => { for (const which of Object.keys(MENUS)) openMenu(which, false, moveFocus); };
+  nav.addEventListener('focusout', e => { if (e.relatedTarget && !nav.contains(e.relatedTarget)) close(false); });
+  document.addEventListener('pointerdown', e => { if (!nav.contains(e.target)) close(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(true); });
+  $('connectBtn').addEventListener('click', () => { if (lights.length) openMenu('light', true); else addLight(); });
+  const stuck = () => document.querySelector('header').classList.toggle('stuck', scrollY > 0);
+  document.addEventListener('scroll', stuck, { passive: true });
+  stuck();
 }
 
 function renderNow() {
   const want = effective();
+  renderCrumb(want);
+  renderLights();
   document.title = want ? `${want.name} · iamwork.ing` : 'iamwork.ing';
   if (pipWin) {
     const d = pipWin.document;
@@ -302,6 +443,26 @@ function showChosen() {
   dial.show(chosen ? STATUSES.findIndex(s => s.id === chosen.id) : -1);
   renderPane();
   renderToday();
+}
+
+// The time inside the light, hours over minutes, in this computer's 12 or 24-hour style.
+let clockTimer = null;
+function renderClock() {
+  clearTimeout(clockTimer);
+  $('clock').hidden = store.get('showClock', true) === false;
+  pulse();
+  if ($('clock').hidden) return;
+  const now = new Date();
+  const format = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', timeZone: zone });
+  const { minute } = wallTime(now, zone);
+  const parts = format.formatToParts(now);
+  const part = type => (parts.find(p => p.type === type) || { value: '' }).value.padStart(2, '0');
+  $('clockH').textContent = part('hour');
+  $('clockM').textContent = part('minute');
+  $('ampm').hidden = !format.resolvedOptions().hour12;
+  $('clockAM').classList.toggle('lit', minute < 720);
+  $('clockPM').classList.toggle('lit', minute >= 720);
+  clockTimer = setTimeout(renderClock, 60_000 - now.getTime() % 60_000 + 20);   // just after the minute changes
 }
 
 let blink = false;   // what the color pane offers; nothing is sent until a color is picked
@@ -348,17 +509,214 @@ function showTip(dot, time, name) {
   tip.style.top = `${r.top + 4 - tip.offsetHeight - box.top}px`;
 }
 
+// The timeline is one long line. The current block sits in the first place, beside the date, and
+// past blocks fade out underneath the date. Scrolling brings them back; after a while without any
+// scrolling or pointing, it returns to the current block.
+const RETURN_MS = 8000;
+let browsing = false, pointing = false, returnTimer = null, stripGoal = null;
+function goToNow(smooth) {
+  const block = $('blocks').querySelector('.current');
+  if (expanded()) return;
+  stripGoal = null;
+  // Outside working hours no block is current, so the line rests at the start of the workday.
+  $('strip').scrollTo({ left: block ? block.offsetLeft - $('blocks').firstElementChild.offsetLeft : 0, behavior: smooth && !REDUCED_MOTION.matches ? 'smooth' : 'instant' });
+}
+const expanded = () => $('day').classList.contains('expanded');
+// Every block at once, wrapped over several lines with nothing faded, or the one-line strip.
+function expandDay(on) {
+  store.set('wholeDay', on);
+  clearTimeout(returnTimer);
+  browsing = false;
+  $('tip').hidden = true;
+  $('day').classList.toggle('expanded', on);
+  $('expand').textContent = on ? 'Show one line' : 'Expand';
+  $('expand').setAttribute('aria-expanded', String(on));
+  goToNow(false);
+  renderScroller();
+}
+function browse() {
+  if (expanded()) return;
+  browsing = true;
+  $('tip').hidden = true;
+  clearTimeout(returnTimer);
+  returnTimer = setTimeout(() => {
+    if (pointing) { browse(); return; }
+    browsing = false;
+    goToNow(true);
+  }, RETURN_MS);
+}
+// The scroll bar covers the blocks only, not the part of the line underneath the date.
+function stripSize() {
+  const strip = $('strip'), lead = $('blocks').firstElementChild?.offsetLeft || 0;
+  return { lead, total: strip.scrollWidth - lead, shown: strip.clientWidth - lead, max: strip.scrollWidth - strip.clientWidth };
+}
+function renderScroller() {
+  const { lead, total, shown, max } = stripSize();
+  $('scroller').hidden = expanded() || max < 1;
+  if ($('scroller').hidden) return;
+  $('thumb').style.left = `${$('strip').scrollLeft / total * 100}%`;
+  $('thumb').style.width = `${shown / total * 100}%`;
+  const dot = $('blocks').querySelector('.now');
+  $('scrollNow').hidden = !dot;
+  if (dot) $('scrollNow').style.left = `${(dot.getBoundingClientRect().left + dot.offsetWidth / 2 - $('blocks').getBoundingClientRect().left - lead) / total * 100}%`;
+}
+// The scroll bar shows while someone scrolls, but not when the line moves by itself.
+let activeTimer = null;
+function showScroller() {
+  if (!browsing) return;
+  $('scroller').classList.add('active');
+  clearTimeout(activeTimer);
+  activeTimer = setTimeout(() => $('scroller').classList.remove('active'), 800);
+}
+function buildScroller(onWheel) {
+  const bar = $('scroller'), strip = $('strip');
+  bar.addEventListener('wheel', onWheel, { passive: false });
+  bar.addEventListener('pointerenter', e => { pointing = e.pointerType === 'mouse'; });
+  bar.addEventListener('pointerleave', () => { pointing = false; });
+  bar.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    e.preventDefault();
+    bar.setPointerCapture(e.pointerId);
+    bar.classList.add('drag');
+    const thumb = $('thumb').getBoundingClientRect();
+    // Grab the handle where it was pressed; pressing elsewhere on the line brings its middle there.
+    const held = e.clientX >= thumb.left && e.clientX <= thumb.right ? e.clientX - thumb.left : thumb.width / 2;
+    const move = ev => {
+      const r = bar.getBoundingClientRect();
+      browse();
+      stripGoal = null;
+      strip.scrollTo({ left: (ev.clientX - held - r.left) / r.width * stripSize().total, behavior: 'instant' });
+    };
+    const end = () => {
+      bar.classList.remove('drag');
+      bar.removeEventListener('pointermove', move);
+      bar.removeEventListener('pointerup', end);
+      bar.removeEventListener('pointercancel', end);
+    };
+    move(e);
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
+  });
+}
+function buildStrip() {
+  const strip = $('strip');
+  const onWheel = e => {
+    if (expanded()) return;
+    if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) { browse(); return; }   // already sideways
+    const max = strip.scrollWidth - strip.clientWidth;
+    const delta = e.deltaMode ? e.deltaY * 40 : e.deltaY;
+    const from = stripGoal ?? strip.scrollLeft;
+    const to = Math.max(0, Math.min(max, from + delta));
+    if (Math.abs(to - from) < 1) return;                  // at either end the page scrolls as usual
+    e.preventDefault();
+    browse();
+    const notch = Math.abs(delta) >= 50 && !REDUCED_MOTION.matches;   // a mouse wheel, not a trackpad
+    stripGoal = notch ? to : null;
+    strip.scrollTo({ left: to, behavior: notch ? 'smooth' : 'instant' });
+  };
+  strip.addEventListener('wheel', onWheel, { passive: false });
+  buildScroller(onWheel);
+  strip.addEventListener('scrollend', () => { stripGoal = null; });
+  strip.addEventListener('scroll', () => { $('tip').hidden = true; renderScroller(); showScroller(); }, { passive: true });
+  strip.addEventListener('touchmove', browse, { passive: true });
+  strip.addEventListener('keydown', e => { if (/^(Arrow|Home|End|Page)/.test(e.key)) browse(); });
+  strip.addEventListener('pointerenter', e => { pointing = e.pointerType === 'mouse'; });
+  strip.addEventListener('pointerleave', () => { pointing = false; $('tip').hidden = true; });
+  new ResizeObserver(() => { if (!browsing) goToNow(false); renderScroller(); }).observe(strip);
+}
+
+// The wheel and the list of totals point at each other. The middle shows the one pointed at, or all of today.
+let dayTotals = [], pointedAt = null;
+function pointAt(name) {
+  const x = dayTotals.find(t => t.name === name);
+  const all = dayTotals.reduce((n, t) => n + t.ms, 0);
+  pointedAt = x ? name : null;
+  for (const el of document.querySelectorAll('#wheel g, #totals li')) el.classList.toggle('dim', !!x && el.dataset.name !== name);
+  const share = x && all ? x.ms / all * 100 : 0;
+  $('wheelName').textContent = x ? x.name : 'Today';
+  $('wheelTime').textContent = duration(x ? x.ms : all);
+  $('wheelShare').textContent = !x ? '' : share < 1 ? 'under 1%' : `${Math.round(share)}%`;
+}
+
+let shownBlock = null;
+const workday = () => cleanWorkday(store.get('workday', null));
+let allHours = false;   // the Now button was used outside working hours: show the full day, without changing the setting
+const workdayShown = () => workday().on && !allHours;
+const timeOf = min => new Date(2000, 0, 1, 0, min).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function setWorkday(change) {
+  store.set('workday', cleanWorkday({ ...workday(), ...change }));
+  clearTimeout(returnTimer);
+  browsing = allHours = false;
+  shownBlock = null;
+  renderWorkday();
+  renderToday();
+}
+// Time zones by region, with the city first so that typing it finds it.
+function fillZones() {
+  const select = $('zone');
+  const own = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const groups = new Map();
+  for (const z of new Set([...Intl.supportedValuesOf('timeZone'), 'UTC', ...(zone ? [zone] : [])])) {
+    const parts = z.replaceAll('_', ' ').split('/');
+    const region = parts.length > 1 ? parts.shift() : 'Other';
+    if (!groups.has(region)) groups.set(region, []);
+    groups.get(region).push(h(document, 'option', { value: z }, parts.reverse().join(', ')));
+  }
+  select.replaceChildren(h(document, 'option', { value: '' }, `Automatic (${own.replaceAll('_', ' ')})`),
+    ...[...groups].map(([label, options]) => h(document, 'optgroup', { label }, ...options.sort((a, b) => a.text.localeCompare(b.text)))));
+  select.value = zone || '';
+}
+function setZone(name) {
+  zone = cleanZone(name);
+  store.set('zone', zone || null);
+  clearTimeout(returnTimer);
+  browsing = allHours = false;
+  shownBlock = null;
+  renderWorkday();
+  renderClock();
+  startToday();
+}
+function showNow() {
+  clearTimeout(returnTimer);
+  browsing = false;
+  if (!$('blocks').querySelector('.current')) {
+    allHours = true;
+    renderWorkday();
+    renderToday();
+  }
+  if (expanded()) $('blocks').querySelector('.current')?.scrollIntoView({ block: 'center', behavior: REDUCED_MOTION.matches ? 'instant' : 'smooth' });
+  else goToNow(true);
+}
+function renderWorkday() {
+  const w = workday();
+  const fill = (select, from, to, value) => {
+    const options = [];
+    for (let m = from; m <= to; m += 30) options.push(h(document, 'option', { value: String(m) }, timeOf(m)));
+    select.replaceChildren(...options);
+    select.value = String(value);
+  };
+  fill($('workdayStart'), 0, w.end - 30, w.start);        // the start is always before the end
+  fill($('workdayEnd'), w.start + 30, 24 * 60, w.end);
+  $('workdayOn').checked = w.on;
+  $('workdayBtn').setAttribute('aria-pressed', String(workdayShown()));
+  $('workdayBtn').title = `${workdayShown() ? 'Showing' : 'Show'} only ${timeOf(w.start)} to ${timeOf(w.end)}. Change the hours in Preferences.`;
+}
 function renderToday() {
   $('tip').hidden = true;
   const now = Date.now();
-  const day = cleanDay(store.get('today', []), now);
-  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const date = opts => new Date(now).toLocaleDateString([], opts);
-  $('dateDay').textContent = new Date(now).getDate();
+  const day = cleanDay(store.get('today', []), now, zone);
+  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: zone });
+  const wall = wallTime(now, zone);
+  const work = { ...workday(), on: workdayShown() };
+  const shown = blocks(day, now, work.on ? work : undefined, zone);
+  const current = `${wall.month}/${wall.day} ${shown.findIndex(b => b.isNow)}`;
+  const date = opts => new Date(now).toLocaleDateString([], { ...opts, timeZone: zone });
+  $('dateDay').textContent = wall.day;
   $('dateMonth').textContent = date({ month: 'long' });
   $('dateWeekday').textContent = date({ weekday: 'short' });
-  $('dateYear').textContent = new Date(now).getFullYear();
-  $('blocks').replaceChildren(...blocks(day, now).map(block => h(document, 'div', { className: 'block' },
+  $('dateYear').textContent = wall.year;
+  $('blocks').replaceChildren(...shown.map(block => h(document, 'div', { className: block.isNow ? 'block current' : 'block' },
     h(document, 'p', {}, clock(block.t)),
     h(document, 'div', {}, ...block.slots.map(slot => {
       const dot = paintMark(h(document, 'span'), slot.entry && slot.entry.cmd);
@@ -369,15 +727,27 @@ function renderToday() {
       dot.addEventListener('pointerenter', () => showTip(dot, clock(slot.t), name));
       return dot;
     })))));
-  $('totals').replaceChildren(...totals(day, now).map(x =>
-    h(document, 'li', {}, paintMark(h(document, 'span'), x.cmd), x.name, h(document, 'b', {}, duration(x.ms)))));
-  $('read').textContent = day.length ? 'Each dot is five minutes, each column half an hour. Rings are blinking.' : 'Choose a status to start your day.';
+  dayTotals = totals(day, now);
+  $('wheel').hidden = !dayTotals.length;
+  drawWheel($('wheel').querySelector('svg'), dayTotals);
+  $('totals').replaceChildren(...dayTotals.map(x =>
+    h(document, 'li', { dataset: { name: x.name } }, paintMark(h(document, 'span'), x.cmd), x.name, h(document, 'b', {}, duration(x.ms)))));
+  pointAt(pointedAt);
+  const { minute } = wall;
+  $('read').textContent = work.on && minute >= work.end ? `Your workday ended at ${timeOf(work.end)}.`
+    : work.on && minute < work.start ? `Your workday starts at ${timeOf(work.start)}.`
+    : day.length ? 'Each dot is five minutes, each column half an hour. Rings are blinking.' : 'Choose a status to start your day.';
   $('clearDay').hidden = !day.length;
+  if (current !== shownBlock) {
+    if (!browsing) goToNow(shownBlock !== null);
+    shownBlock = current;
+  }
+  renderScroller();
 }
 
 // The first visit of a day starts it with the status the light already has.
 function startToday() {
-  if (chosen && !cleanDay(store.get('today', []), Date.now()).length) store.set('today', addEntry([], chosen, Date.now()));
+  if (chosen && !cleanDay(store.get('today', []), Date.now(), zone).length) store.set('today', addEntry([], chosen, Date.now(), zone));
   renderToday();
 }
 
@@ -460,8 +830,7 @@ async function togglePip() {
   $('pipBtn').textContent = 'Close pop-out';
   setConn(connState.state, connState.text);
   renderNow();
-  const want = effective();
-  preview(want && want.cmd);
+  pulse();
   log('popped out');
 }
 
@@ -498,7 +867,7 @@ function setOutage(next) {
 async function checkStatus() {
   try {
     const { outage: bad, description } = await fetchClaudeStatus();
-    $('watchInfo').textContent = `Last checked ${new Date().toLocaleTimeString()}: ${description}.`;
+    $('watchInfo').textContent = `Last checked ${new Date().toLocaleTimeString([], { timeZone: zone })}: ${description}.`;
     setOutage(bad ? { description } : null);
   } catch (e) {
     $('watchInfo').textContent = `Couldn't reach status.claude.com (${e.message}). Trying again in 5 minutes.`;
@@ -531,14 +900,34 @@ function build() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pane').hidden) openPane(false, true); });
   document.addEventListener('pointerdown', e => { if (!$('pane').hidden && !e.target.closest('#pane, #knob, #colors')) openPane(false); });
 
-  $('blocks').addEventListener('pointerleave', () => { $('tip').hidden = true; });
+  buildMenus();
+  buildStrip();
+  for (const el of [$('wheel'), $('totals')]) {
+    el.addEventListener('pointerover', e => pointAt(e.target.closest('[data-name]')?.dataset.name));
+    el.addEventListener('pointerleave', () => pointAt(null));
+  }
+  renderWorkday();
+  fillZones();
+  $('zone').addEventListener('change', e => setZone(e.target.value));
+  $('showClock').checked = store.get('showClock', true) !== false;
+  $('showClock').addEventListener('change', e => { store.set('showClock', e.target.checked); renderClock(); });
+  $('nowBtn').addEventListener('click', showNow);
+  $('workdayBtn').addEventListener('click', () => setWorkday({ on: !workdayShown() }));
+  $('workdayOn').addEventListener('change', e => setWorkday({ on: e.target.checked }));
+  $('workdayStart').addEventListener('change', e => setWorkday({ start: Number(e.target.value) }));
+  $('workdayEnd').addEventListener('change', e => setWorkday({ end: Number(e.target.value) }));
+  $('expand').addEventListener('click', () => expandDay(!expanded()));
+  expandDay(store.get('wholeDay', false) === true);
   $('clearDay').addEventListener('click', () => { store.set('today', []); startToday(); });
+  renderClock();
   setInterval(() => { if (document.visibilityState !== 'hidden') startToday(); }, 60_000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') startToday(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') { renderClock(); startToday(); } });
 
-  $('setupBtn').addEventListener('click', () => $('setup').showModal());
-  $('setupClose').addEventListener('click', () => $('setup').close());
-  $('setup').addEventListener('click', e => { if (e.target === $('setup')) $('setup').close(); });   // outside it
+  for (const id of ['setup', 'prefs']) {
+    $(`${id}Btn`).addEventListener('click', () => $(id).showModal());
+    $(`${id}Close`).addEventListener('click', () => $(id).close());
+    $(id).addEventListener('click', e => { if (e.target === $(id)) $(id).close(); });   // outside it
+  }
 
   document.addEventListener('keydown', onKey);
 
@@ -624,15 +1013,13 @@ async function init() {
     $('demoTools').hidden = false;
     $('simOutage').addEventListener('click', () => setOutage({ description: 'Major System Outage (simulated)' }));
     $('simClear').addEventListener('click', () => setOutage(null));
-    $('connectBtn').addEventListener('click', () => { const p = demoPort(); lights.push(p); usePort(p, 'Connected'); });
     log('demo mode: nothing is sent to a real light');
   } else if (!('serial' in navigator)) {
     $('unsupported').hidden = false;
-    $('connectBtn').hidden = true;
   } else {
-    $('connectBtn').addEventListener('click', connect);
     // Reconnect to a light this site was allowed to use before.
     await refreshLights();
+    loadStatuses();
     const last = rememberedLight();
     if (last) await usePort(last, 'Reconnected');
     else if (lights.length) setConn('', 'Choose a light');
@@ -644,6 +1031,8 @@ async function init() {
     });
   }
 
+  ready = true;
+  renderLights();
   if ($('watch').checked) setWatch(true);
 }
 

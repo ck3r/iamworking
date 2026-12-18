@@ -30,6 +30,7 @@ export function createDial({ stage, knob, ticks, list, statuses, reducedMotion, 
   }
   ticks.append(ring);
 
+  list.style.setProperty('--settle', `${SETTLE_MS}ms`);
   const opts = statuses.map((s, i) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -42,13 +43,15 @@ export function createDial({ stage, knob, ticks, list, statuses, reducedMotion, 
     key.textContent = s.key;
     b.append(paintMark(document.createElement('span'), s.cmd), name, key);
     b.addEventListener('click', () => onPick(statuses[i]));
+    name.addEventListener('animationend', () => b.classList.remove('quick'));
     list.append(b);
     return b;
   });
 
   function draw() {
     const mid = stage.clientHeight / 2;
-    const grow = stage.clientWidth < 640 ? .55 : 1;
+    const w = stage.clientWidth;
+    const grow = w < 640 ? Math.max(.25, Math.min(.5, .28 + (w - 320) * .004)) : 1;   // the longest name must fit
     // With no current status, none is enlarged until the dial turns.
     const emphasis = current < 0 ? Math.min(1, Math.abs(pos - rest)) : 1;
     opts.forEach((b, i) => {
@@ -73,8 +76,18 @@ export function createDial({ stage, knob, ticks, list, statuses, reducedMotion, 
     move();
   }
 
+  // The name under the pointer of the dial fills in from left to right while it waits, so the
+  // light changes just as the name is full.
+  function fill(i) {
+    for (const b of opts) b.classList.remove('fill', 'quick');
+    if (i < 0 || i === current) return;
+    void opts[i].offsetWidth;                // start over if the same name was already filling
+    opts[i].classList.add('fill');
+  }
+
   function settleSoon() {
     clearTimeout(timer);
+    fill(mod(Math.round(target)));
     timer = setTimeout(() => onPick(statuses[mod(Math.round(target))]), SETTLE_MS);
   }
 
@@ -87,12 +100,15 @@ export function createDial({ stage, knob, ticks, list, statuses, reducedMotion, 
   // Show the chosen status (an index, or -1). Any turn still waiting to settle is dropped.
   function show(i) {
     clearTimeout(timer);
+    const picked = i >= 0 && i !== current && !opts[i].classList.contains('fill');
+    fill(-1);
     current = i;
     target = Math.round(target);
     if (i >= 0) target += mod(i - target + Math.floor(N / 2)) - Math.floor(N / 2);   // the short way around
     rest = target;
     opts.forEach((b, j) => {
       b.classList.toggle('on', j === i);
+      b.classList.toggle('quick', picked && j === i);   // clicked: the same wipe, but fast
       b.setAttribute('aria-checked', String(j === i));
       b.tabIndex = j === mod(target) ? 0 : -1;
     });
@@ -102,8 +118,8 @@ export function createDial({ stage, knob, ticks, list, statuses, reducedMotion, 
   function measure() {
     const w = stage.clientWidth;
     if (!w) return;
-    R = Math.max(120, Math.min(250, w * .27));
-    X = w < 640 ? Math.min(0, (w - 375) * .6) : R * .12;
+    R = Math.max(w < 640 ? w * .3 : 120, Math.min(250, w * .27));
+    X = Math.max(20, Math.min(64, window.innerWidth * .05));   // centered on the page's left margin (see app.css)
     stage.style.setProperty('--r', `${R}px`);
     stage.style.setProperty('--x', `${X}px`);
     stage.style.setProperty('--h', `${Math.round(R * 2.45 + 30)}px`);
@@ -122,6 +138,7 @@ export function createDial({ stage, knob, ticks, list, statuses, reducedMotion, 
     const move = ev => {
       moved ||= Math.abs(ev.clientY - y0) > 4;
       if (!moved) return;
+      fill(-1);
       pos = target = from - (ev.clientY - y0) / (R * STEP * Math.PI / 180);
       cancelAnimationFrame(frame);
       draw();

@@ -25,13 +25,28 @@
 <body>
 <div id="app">
 <header>
-  <h1>iamwork.ing</h1>
+  <nav class="crumbs" aria-label="Light and status">
+    <ol>
+      <li>
+        <button id="lightBtn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="lightMenu"><span id="dot"></span></button>
+        <h1>iamwork.ing</h1>
+      </li>
+      <li>
+        <button id="crumb" class="crumb" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="crumbMenu">
+          <span id="crumbName" class="crumb-name"></span>
+          <svg class="crumb-chev" viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.8 6 6.2l4.5-4.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </li>
+    </ol>
+    <ul id="lightMenu" class="crumb-menu" hidden></ul>
+    <ul id="crumbMenu" class="crumb-menu" hidden></ul>
+  </nav>
+  <span id="conn" class="visually-hidden" role="status">No light connected</span>
   <div class="lights">
-    <span id="conn" role="status">No light connected</span>
-    <span id="lights" class="seg" role="group" aria-label="Your lights" hidden></span>
-    <button id="connectBtn" class="btn" type="button">Connect light</button>
+    <button id="connectBtn" class="btn" type="button" hidden>Connect light</button>
     <button id="pipBtn" class="btn" type="button" title="Keep a small always-on-top controller open" hidden>Pop out</button>
     <button id="setupBtn" class="btn" type="button">Setup</button>
+    <button id="prefsBtn" class="btn" type="button">Preferences</button>
   </div>
 </header>
 
@@ -48,6 +63,7 @@
     <div id="knob" aria-hidden="true" title="Click for colors, drag to turn">
       <svg id="ticks" viewBox="-100 -100 200 200"></svg>
       <div id="disc"></div>
+      <div id="clock"><span id="clockH"></span><span id="ampm" hidden><span id="clockAM">AM</span><span id="clockPM">PM</span></span><span id="clockM"></span></div>
     </div>
     <div id="dial" role="radiogroup" aria-label="Status"></div>
     <button id="colors" class="btn" type="button" aria-expanded="false" aria-controls="pane"><span id="colorsMark" hidden></span><span id="colorsText">Colors</span></button>
@@ -63,21 +79,28 @@
   </section>
 
   <section id="day" aria-labelledby="dayTitle">
+    <div id="date">
     <h2 id="dayTitle">
       <span id="dateWeekday"></span>
       <span id="dateDay"></span>
       <span id="dateMonth"></span>
       <span id="dateYear"></span>
     </h2>
-    <div class="timeline">
-      <div id="blocks" aria-hidden="true"></div>
-      <div id="tip" aria-hidden="true" hidden><span id="tipTime"></span> <span id="tipName"></span></div>
-      <div class="under">
-        <p id="read"></p>
+    <button id="nowBtn" class="btn quiet" type="button" title="Go to the current time">Now</button>
+    </div>
+    <div id="scroller" aria-hidden="true" hidden><span id="scrollNow"></span><span id="thumb"></span></div>
+    <div id="strip" tabindex="0" role="region" aria-label="Timeline, totals are listed below"><div id="blocks" aria-hidden="true"></div></div>
+    <div id="tip" aria-hidden="true" hidden><span id="tipTime"></span> <span id="tipName"></span></div>
+    <div class="under">
+      <p id="read"></p>
+      <div class="buttons">
+        <button id="workdayBtn" class="btn quiet" type="button" aria-pressed="true">Workday</button>
+        <button id="expand" class="btn quiet" type="button" aria-expanded="false" aria-controls="strip">Expand</button>
         <button id="clearDay" class="btn quiet" type="button" hidden>Clear today</button>
       </div>
-      <ul id="totals"></ul>
     </div>
+    <div id="wheel" aria-hidden="true" hidden><svg viewBox="-80 -80 160 160"></svg><p><span id="wheelName"></span><b id="wheelTime"></b><span id="wheelShare"></span></p></div>
+    <ul id="totals"></ul>
   </section>
 </main>
 
@@ -133,6 +156,28 @@
     <h3>Activity</h3>
     <p class="note">The page opens the light only for a moment to change it, so other programs can share it. Whichever changes it last wins.</p>
     <pre id="log"></pre>
+  </section>
+</dialog>
+
+<dialog id="prefs" aria-labelledby="prefsTitle">
+  <div class="bar">
+    <h2 id="prefsTitle">Preferences</h2>
+    <button id="prefsClose" class="btn quiet" type="button">Close</button>
+  </div>
+  <section>
+    <h3>Clock</h3>
+    <label class="check"><input type="checkbox" id="showClock"> Show the time inside the dial</label>
+    <div class="hours"><label>Time zone <select id="zone"></select></label></div>
+    <p class="note">The date, the timeline and your workday use this time zone too.</p>
+  </section>
+  <section>
+    <h3>Workday</h3>
+    <label class="check"><input type="checkbox" id="workdayOn"> Show only my workday on the timeline</label>
+    <div class="hours">
+      <label>Starts <select id="workdayStart"></select></label>
+      <label>Ends <select id="workdayEnd"></select></label>
+    </div>
+    <p class="note">Statuses outside these hours are still recorded and counted in the totals. The Workday button by the timeline turns this on and off too.</p>
   </section>
 </dialog>
 </div>
