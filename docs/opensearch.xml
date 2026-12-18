@@ -3,6 +3,6 @@
   <ShortName>Status light</ShortName>
   <Description>Set your status light, e.g. "dnd", "away" or a color name.</Description>
   <InputEncoding>UTF-8</InputEncoding>
-  <Image width="192" height="192" type="image/png">https://ck3r.github.io/status/icons/icon-192.png</Image>
-  <Url type="text/html" method="get" template="https://ck3r.github.io/status/?s={searchTerms}"/>
+  <Image width="192" height="192" type="image/png">https://iamwork.ing/icons/icon-192.png</Image>
+  <Url type="text/html" method="get" template="https://iamwork.ing/?s={searchTerms}"/>
 </OpenSearchDescription>

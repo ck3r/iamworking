@@ -1,7 +1,7 @@
 # Status light
 A small USB light on your desk that tells people whether you're free, busy, in a meeting or away. Set it from your browser, a toolbar button or a script, or let [Claude Code](#claude-code-status-light) set it while it works.
 
-**[Try the demo, no light needed](https://ck3r.github.io/status/?demo)** · [Open the web app](https://ck3r.github.io/status/) · [Browser extension](#browser-extension) · [Claude Code light](#claude-code-status-light) · [How it's built](#how-its-built)
+**[Try the demo, no light needed](https://iamwork.ing/?demo)** · [Open the web app](https://iamwork.ing/) · [Browser extension](#browser-extension) · [Claude Code light](#claude-code-status-light) · [How it's built](#how-its-built)
 
 <!-- Add a short clip of the light changing status here, for example:
 ![The status light switching from available to do not disturb](docs/media/demo.gif)
@@ -49,7 +49,7 @@ No frameworks, no build step and no dependencies: plain JavaScript, HTML and CSS
 - **Tested and released by CI:** Node's built-in test runner covers the shared core. A [Checks](.github/workflows/checks.yml) workflow runs the tests on every push, and an [Extension release](.github/workflows/extension-release.yml) workflow builds the same zip from the same commit every time and publishes it with its SHA-256.
 
 ## Web app
-**[ck3r.github.io/status](https://ck3r.github.io/status/)** · [try the demo without a light](https://ck3r.github.io/status/?demo)
+**[iamwork.ing](https://iamwork.ing/)** · [try the demo without a light](https://iamwork.ing/?demo)
 
 ### Get started
 1. Plug in the fit-statUSB.
@@ -89,7 +89,7 @@ Click **Install app** on the page, or the install icon in the address bar. You g
 Click **Pop out** to get a small window that stays on top of everything else, with all eight statuses one click away. It closes when you close the page or app. Needs Chrome or Edge 116+ on a computer.
 
 ### From the address bar or a link
-Any link to the page with `?s=` sets the light, for example `https://ck3r.github.io/status/?s=dnd`. The page sets the status, then tidies the address back to plain `/status/` so a reload doesn't repeat it.
+Any link to the page with `?s=` sets the light, for example `https://iamwork.ing/?s=dnd`. The page sets the status, then tidies the address back to plain `iamwork.ing/` so a reload doesn't repeat it.
 
 **Set up the `status` shortcut (once).** This lets you type `status dnd` in the address bar from any tab:
 1. Open your browser's search engine settings:
@@ -100,7 +100,7 @@ Any link to the page with `?s=` sets the light, for example `https://ck3r.github
 3. Fill in:
    - Name: `Status light`
    - Shortcut: `status`
-   - URL: `https://ck3r.github.io/status/?s=%s` (the page has a **Copy** button for this URL). If you host it yourself, use your own address with `?s=%s` on the end.
+   - URL: `https://iamwork.ing/?s=%s` (the page has a **Copy** button for this URL). If you host it yourself, use your own address with `?s=%s` on the end.
 4. Click **Add**.
 
 If you've visited the page before, Chrome may already list it under **Inactive shortcuts**. Click **Activate** and change its shortcut to `status` instead.
@@ -135,8 +135,9 @@ Tick **Claude outages** to have the light flash red and blue while [Claude](http
 ### Run or host it yourself
 - The app lives in [`docs/`](./docs): `index.html` (page and security policy), `app.js`, `core.js` (shared with the extension), `app.css`, `manifest.webmanifest`, `sw.js` (offline support), `opensearch.xml` and `icons/`. No build step or dependencies.
 - Browsers only allow USB access on `https://` or `localhost`. To run it locally: `python -m http.server --directory docs`, then open http://localhost:8000.
-- Hosting (repo owner, once): Settings → Pages → Deploy from a branch → `main`, folder `/docs`. Turn on **Enforce HTTPS**.
-- After changing any file in `docs/`, bump `CACHE` in `sw.js` (for example `status-light-v6`) so installed copies drop their old files.
+- Hosting (repo owner, once): Settings → Pages → Deploy from a branch → `main`, folder `/docs`. The custom domain comes from [`docs/CNAME`](./docs/CNAME) (`iamwork.ing`); once its DNS is set up and the certificate is issued, turn on **Enforce HTTPS**. GitHub then redirects `ck3r.github.io/iamworking` to `iamwork.ing`.
+- Self-hosting on your own domain: change `docs/CNAME` and the two addresses in `docs/opensearch.xml`.
+- After changing any file in `docs/`, bump `CACHE` in `sw.js` (for example `status-light-v7`) so installed copies drop their old files.
 
 ### Security and privacy
 - **Nothing leaves your computer** except the commands to your light and, only if you turn it on, a request to status.claude.com, sent without cookies or referrer.
@@ -151,7 +152,7 @@ Tick **Claude outages** to have the light flash red and blue while [Claude](http
 The same controls in your browser's toolbar, for Chrome, Edge and Brave. It lives in [`extension/`](./extension).
 
 **Install.** It isn't in the Chrome Web Store, so you load it yourself. This takes about a minute:
-1. Download the latest `status-light-extension-v….zip` from [Releases](https://github.com/ck3r/status/releases?q=extension&expanded=true).
+1. Download the latest `status-light-extension-v….zip` from [Releases](https://github.com/ck3r/iamworking/releases?q=extension&expanded=true).
 2. Unzip it somewhere it can stay, such as `Documents\status-light-extension`. The browser runs the extension from that folder, so if you delete or move it, the extension stops working. Avoid Downloads, which some cleanup tools empty.
 3. Open `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`) and turn on **Developer mode** (top right in Chrome and Brave, left side in Edge).
 4. Click **Load unpacked** and pick the unzipped `status-light-extension` folder, the one that contains `manifest.json`.
@@ -201,7 +202,7 @@ There are no analytics, trackers or third-party requests.
 **Monitored networks:**
 - `status.claude.com` is usually filed under AI services. Networks that block or log AI tools may block it or list it in reports. If it's blocked, the alert says it couldn't reach the status page and everything else keeps working. Leave the alert off to send no traffic at all.
 - Some network security tools watch for regular check-ins to the same host. The 5-minute interval keeps this quiet, but it's the one pattern that could stand out.
-- A newly registered domain can be blocked by web filters for its first few weeks. `github.io` is almost always allowed.
+- `iamwork.ing` is a newly registered domain, and some web filters block new domains for their first few weeks. If it's blocked, the scripts and an unpacked copy of the extension still work.
 
 **Work-managed computers** are more likely to be limited by the computer's own policies than by the network:
 - **Browser policy** can turn off USB serial access for websites, block extension installs, or turn off Developer mode, which unpacked extensions need.
@@ -217,7 +218,7 @@ The light can also follow Claude Code: whether Claude is working or waiting for 
 Small files that each send one status to the light. Use them for double-click shortcuts without a browser, or to let other tools change the light: Task Scheduler or cron, a Slack integration, or Claude Code hooks. Each needs the light's serial port set once.
 
 ### Windows Setup
-1. Download and unzip the [Windows zip file](https://github.com/ck3r/status/raw/main/windows/status-light.zip) containing
+1. Download and unzip the [Windows zip file](https://github.com/ck3r/iamworking/raw/main/windows/status-light.zip) containing
     - _config.bat (the light's serial port)
     - red.bat (do not disturb)
     - green.bat (available)
@@ -233,7 +234,7 @@ Small files that each send one status to the light. Use them for double-click sh
     - Open `_config.bat` in Notepad or similar and replace `COM##` with your port. The other files read it from there.
 3. Double click any batch file to see the status light change
 ### Mac Setup
-1. Download and unzip the [Mac zip file](https://github.com/ck3r/status/raw/main/mac/status-light.zip) containing
+1. Download and unzip the [Mac zip file](https://github.com/ck3r/iamworking/raw/main/mac/status-light.zip) containing
     - red-dnd.command
     - green-available.command
     - blue-meeting.command

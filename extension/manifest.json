@@ -3,7 +3,7 @@
   "name": "Status light",
   "version": "1.0.1",
   "description": "Set your fit-statUSB status light from the toolbar, or type \"status dnd\" in the address bar.",
-  "homepage_url": "https://github.com/ck3r/status",
+  "homepage_url": "https://github.com/ck3r/iamworking",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/icon-16.png",
