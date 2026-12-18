@@ -1,0 +1,10 @@
+{
+  "name": "iamworking",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Set your fit-statUSB status light from the command line or a local web address.",
+  "homepage": "https://iamwork.ing/",
+  "type": "module",
+  "bin": { "iamworking": "cli.mjs" },
+  "engines": { "node": ">=22" }
+}

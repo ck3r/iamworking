@@ -36,17 +36,20 @@ The web app adds yellow, party, police, off and any custom color.
 
 Prefer a toolbar button? The [browser extension](#browser-extension) does what the web app does without keeping a tab open.
 
+Have a Stream Deck, or want hotkeys? The [local helper](#local-helper) sets the light from any button, key or program.
+
 The light keeps showing the last status even after the page or script closes, until it's unplugged.
 
 ## How it's built
 No frameworks, no build step and no dependencies: plain JavaScript, HTML and CSS, served as is.
 - **Talking to hardware from the browser:** the web app and extension drive the light over [Web Serial](https://developer.mozilla.org/docs/Web/API/Web_Serial_API), opening the port only for the moment of each write so other programs can share the light.
-- **One core, two apps:** [`docs/core.js`](./docs/core.js) holds the statuses, command checking, text parsing and the Claude status check. The extension uses a copy, kept in step by a script and checked in CI.
+- **One core, three apps:** [`docs/core.js`](./docs/core.js) holds the statuses, command checking, text parsing and the Claude status check. The extension and the local helper use copies, kept in step by a script and checked in CI.
 - **Installable and offline:** a web app manifest and a service worker that caches only the app's own files.
 - **Locked down:** a strict Content Security Policy, Trusted Types (no HTML built from text), a refusal to run inside other sites' frames, and every command checked against the light's format before it's sent. See [Security and privacy](#security-and-privacy).
 - **Browser extension (Manifest V3):** a toolbar popup, an address-bar keyword and a background worker. Extension backgrounds can't reach USB, so a small window does the writing and closes itself.
+- **Local helper:** a Node command and a token-protected local web address that write to the serial port directly, with no packages to install.
 - **Claude Code integration:** PowerShell and bash scripts run from Claude Code's hooks and status line, combining activity, usage limits and service status into one color.
-- **Tested and released by CI:** Node's built-in test runner covers the shared core. A [Checks](.github/workflows/checks.yml) workflow runs the tests on every push, and an [Extension release](.github/workflows/extension-release.yml) workflow builds the same zip from the same commit every time and publishes it with its SHA-256.
+- **Tested and released by CI:** Node's built-in test runner covers the shared core and the local helper. A [Checks](.github/workflows/checks.yml) workflow runs the tests on every push, and an [Extension release](.github/workflows/extension-release.yml) workflow builds the same zip from the same commit every time and publishes it with its SHA-256.
 
 ## Web app
 **[iamwork.ing](https://iamwork.ing/)** · [try the demo without a light](https://iamwork.ing/?demo)
@@ -184,6 +187,16 @@ To check the download, compare its SHA-256 with the one on the release page. In 
 
 The [Extension release](.github/workflows/extension-release.yml) workflow then checks that the tag matches the manifest and that `core.js` is in sync, builds the zip and publishes a GitHub release with install steps and the SHA-256.
 
+## Local helper
+`iamworking` is a small command that sets the light without a browser, for Stream Deck, AutoHotkey, scripts and agents. It finds the light by itself, and needs only [Node.js](https://nodejs.org) 22 or later. In a copy of this repo:
+
+```sh
+npm install -g ./helper
+iamworking set dnd
+```
+
+`iamworking serve` adds a web address that only your own computer can reach, for tools that can open an address but not run a command. Setup, Stream Deck steps and hotkeys: [helper/README.md](./helper/README.md).
+
 ## Network use and work computers
 **What goes over the network:**
 
@@ -193,6 +206,7 @@ The [Extension release](.github/workflows/extension-release.yml) workflow then c
 | Opening the web app | One HTTPS page load. After that it runs from its offline cache. |
 | Claude outage alert (off by default) | One request to `status.claude.com` every 5 minutes, without cookies or referrer. |
 | Browser extension | Only the outage alert, if you turn it on. |
+| Local helper | None. `iamworking serve` can be reached only from your own computer. |
 | Scripts | None for the status scripts. The [Claude Code scripts](#claude-code-status-light) check `status.claude.com`. |
 
 There are no analytics, trackers or third-party requests.
@@ -289,10 +303,14 @@ Everything drives one light at a time today. Supporting several would mean:
 - Batch and command files: a list of ports in the config.
 ### Agent status light
 The [Claude Code status light](./claude/README.md) already shows working, waiting for you, idle and outages. Next:
-- Any agent, not just Claude Code: a small local command or API (for example `iamworking set waiting`) that any tool, script or agent framework can call.
+- Any agent, not just Claude Code: add agent states such as `iamworking set waiting` to the [local helper](#local-helper), which any tool can already call.
 - An MCP server so agents can set the light themselves.
 - Several agents at once: one light, or one LED on a multi-LED board, per agent session. Builds on [Multiple lights](#multiple-lights).
 - A short flash when a long job finishes: green for success, red for an error.
+### Stream Deck and hotkeys
+- A native Stream Deck plugin, built on the [local helper](#local-helper): keys that show the current status, and one that shows what Claude Code is doing.
+- Global keyboard shortcuts in the browser extension.
+- The local helper as a single download that doesn't need Node.js, and an option to start it with the computer.
 ### Automatic status
 - Calendar: blue during meetings.
 - Microphone or camera in use: red while on a call or recording.

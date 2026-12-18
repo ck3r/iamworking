@@ -1,4 +1,4 @@
-# Runs on every push and pull request: the core.js tests, the extension's copy of core.js,
+# Runs on every push and pull request: the tests, the copies of core.js,
 # and a test build of the extension zip.
 name: Checks
 
@@ -21,10 +21,10 @@ jobs:
         with:
           node-version: 22
 
-      - name: Test the shared core
+      - name: Run the tests
         run: node --test
 
-      - name: Check the extension's copy of the core
+      - name: Check the copies of the core
         run: node tools/sync-core.mjs --check
 
       - name: Build the extension zip
