@@ -1,4 +1,12 @@
-# Status via fit statUSB
+# Status light
+A small USB light on your desk that tells people whether you're free, busy, in a meeting or away. Set it from your browser, a toolbar button or a script, or let [Claude Code](#claude-code-status-light) set it while it works.
+
+**[Try the demo, no light needed](https://ck3r.github.io/status/?demo)** · [Open the web app](https://ck3r.github.io/status/) · [Browser extension](#browser-extension) · [Claude Code light](#claude-code-status-light) · [How it's built](#how-its-built)
+
+<!-- Add a short clip of the light changing status here, for example:
+![The status light switching from available to do not disturb](docs/media/demo.gif)
+Keep it under about 5 MB; docs/media/ is outside the web app's offline cache. -->
+
 Parts List (not affiliate links)
 - [fit statUSB light](https://www.amazon.com/dp/B07CKFLQ5V) | [Manufacturer Docs](http://fit-pc.com/wiki/index.php/Fit-statUSB)
   - [price history ](https://camelcamelcamel.com/product/B07CKFLQ5V)
@@ -29,6 +37,16 @@ The web app adds yellow, party, police, off and any custom color.
 Prefer a toolbar button? The [browser extension](#browser-extension) does what the web app does without keeping a tab open.
 
 The light keeps showing the last status even after the page or script closes, until it's unplugged.
+
+## How it's built
+No frameworks, no build step and no dependencies: plain JavaScript, HTML and CSS, served as is.
+- **Talking to hardware from the browser:** the web app and extension drive the light over [Web Serial](https://developer.mozilla.org/docs/Web/API/Web_Serial_API), opening the port only for the moment of each write so other programs can share the light.
+- **One core, two apps:** [`docs/core.js`](./docs/core.js) holds the statuses, command checking, text parsing and the Claude status check. The extension uses a copy, kept in step by a script and checked in CI.
+- **Installable and offline:** a web app manifest and a service worker that caches only the app's own files.
+- **Locked down:** a strict Content Security Policy, Trusted Types (no HTML built from text), a refusal to run inside other sites' frames, and every command checked against the light's format before it's sent. See [Security and privacy](#security-and-privacy).
+- **Browser extension (Manifest V3):** a toolbar popup, an address-bar keyword and a background worker. Extension backgrounds can't reach USB, so a small window does the writing and closes itself.
+- **Claude Code integration:** PowerShell and bash scripts run from Claude Code's hooks and status line, combining activity, usage limits and service status into one color.
+- **Tested and released by CI:** Node's built-in test runner covers the shared core. A [Checks](.github/workflows/checks.yml) workflow runs the tests on every push, and an [Extension release](.github/workflows/extension-release.yml) workflow builds the same zip from the same commit every time and publishes it with its SHA-256.
 
 ## Web app
 **[ck3r.github.io/status](https://ck3r.github.io/status/)** · [try the demo without a light](https://ck3r.github.io/status/?demo)
@@ -156,7 +174,7 @@ To check the download, compare its SHA-256 with the one on the release page. In 
 
 **Permissions:** storage (your status and settings), alarms (the outage check every 5 minutes), notifications (the outage alert). It can't read or change any website, and asks for no site access. The USB device is granted separately when you pick the light, and can be removed at `chrome://extensions` → Status light → Details → Site settings.
 
-**Developing:** `extension/core.js` is a copy of `docs/core.js`. After changing the web app's core, run `node tools/sync-core.mjs` (or `--check` to verify). Icons come from `python tools/make-icons.py extension/icons 16,32,48,128`.
+**Developing:** run the tests with `node --test` (Node 22 or later; no install needed). `extension/core.js` is a copy of `docs/core.js`. After changing the web app's core, run `node tools/sync-core.mjs` (or `--check` to verify). Icons come from `python tools/make-icons.py extension/icons 16,32,48,128`.
 
 **Releasing (repo owner):**
 1. Bump `version` in `extension/manifest.json`, for example to `1.0.2`, and commit it.
@@ -212,10 +230,8 @@ Small files that each send one status to the light. Use them for double-click sh
     - Open terminal (`⊞ + R`, type `cmd` and press `Enter`) and run `mode` to return the serial ports
     - Scroll until you see `Status for device COM##:`. This is the USB!
     - Copy the port name, for example `COM5`
-    - Open `_config.bat` in Notepad or similar and replace `COM8` with your port. The other files read it from there.
+    - Open `_config.bat` in Notepad or similar and replace `COM##` with your port. The other files read it from there.
 3. Double click any batch file to see the status light change
-
-The older four-file version (`red-dnd.bat`, `green-available.bat`, `blue-meeting.bat`, `purple-away.bat`) is still in [status-light-win11_old.zip](https://github.com/ck3r/status/raw/main/windows/status-light-win11_old.zip).
 ### Mac Setup
 1. Download and unzip the [Mac zip file](https://github.com/ck3r/status/raw/main/mac/status-light.zip) containing
     - red-dnd.command
