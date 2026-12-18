@@ -2,8 +2,9 @@
 A small command, `iamworking`, that sets the light from a terminal, a Stream Deck, a hotkey or any other program. It finds the fit-statUSB by itself. No browser needed.
 
 ```sh
-iamworking set dnd
-iamworking set "hot pink"
+iamworking dnd
+iamworking /brb
+iamworking "hot pink"
 ```
 
 ## Install
@@ -22,7 +23,7 @@ To uninstall: `npm uninstall -g iamworking`, then delete the `.iamworking` folde
 ## Commands
 | Command | What it does |
 |---|---|
-| `iamworking set <status>` | Sets the light: a status, a color name or a hex code |
+| `iamworking <status>` | Sets the light: a status, a color name or a hex code. `iamworking set <status>` does the same |
 | `iamworking list` | Shows the statuses you can use |
 | `iamworking status` | Shows the last status this helper set |
 | `iamworking lights` | Shows the lights attached |
@@ -31,7 +32,27 @@ To uninstall: `npm uninstall -g iamworking`, then delete the `.iamworking` folde
 | `iamworking url <status>` | Prints the address that sets a status |
 | `iamworking new-token` | Replaces the secret token |
 
-Add `--light COM6` to `set` to use another light just once. The light can't be asked what it's showing, so `status` doesn't know about changes made by the web app or other programs.
+Add `--light COM6` when setting a status to use another light just once. The light can't be asked what it's showing, so `status` doesn't know about changes made by the web app or other programs.
+
+In Git Bash, leave out the slash: it turns `/dnd` into a file path before the command sees it.
+
+### Even shorter
+To type just `dnd` or `brb`, add shortcuts to your shell.
+
+PowerShell: run `notepad $PROFILE`, add these lines, save, and open a new window. If Notepad says the path doesn't exist, run `New-Item $PROFILE -Force` first.
+```powershell
+function dnd  { iamworking.cmd dnd }
+function busy { iamworking.cmd busy }
+function free { iamworking.cmd available }
+function brb  { iamworking.cmd brb }
+```
+
+Mac and Linux: add these to `~/.zshrc` or `~/.bashrc`, then open a new terminal.
+```sh
+alias dnd='iamworking dnd'
+alias busy='iamworking busy'
+alias brb='iamworking brb'
+```
 
 ## Stream Deck
 **Through the web address (no window appears):**

@@ -73,7 +73,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button:disabled { opacity: .5; cursor: default; }
 
-.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .status { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px; font-size: 12px; }
 .status[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .swatch { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); }

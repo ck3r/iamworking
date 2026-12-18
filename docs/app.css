@@ -115,7 +115,7 @@ body.pip { padding: 10px; overflow: hidden; }
 .pip .bulb { width: 34px; height: 34px; border-width: 2px; }
 .pip #nowLabel { font-weight: 600; font-size: 14px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pip .conn .dot { margin: 0; }
-.pip .pipgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pip .pipgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .pip .pipgrid .status { flex-direction: column; gap: 4px; padding: 6px 2px; font-size: 11px; text-align: center; justify-content: center; }
 .pip .pipgrid .swatch { width: 16px; height: 16px; }
 

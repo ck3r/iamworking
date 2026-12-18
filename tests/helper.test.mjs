@@ -2,10 +2,12 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { resolveCommand } from '../helper/core.js';
+import { resolveCommand, STATUSES } from '../helper/core.js';
 import { getToken, lastStatus, readConfig, saveConfig, setStatus } from '../helper/helper.mjs';
 import { isPortName, LightError, normalizePort, pickPort, portsFromReg, writeLight } from '../helper/light.mjs';
 import { createHelperServer, listen } from '../helper/server.mjs';
@@ -101,7 +103,7 @@ describe('settings and statuses', () => {
 
   test('setting a status writes it and remembers it', async () => {
     const sent = [];
-    const s = await setStatus('busy', { port: PORT, write: async (...a) => { sent.push(a); } });
+    const s = await setStatus('/dnd', { port: PORT, write: async (...a) => { sent.push(a); } });
     assert.equal(s.id, 'dnd');
     assert.deepEqual(sent, [[PORT, s.cmd]]);
     assert.equal((await lastStatus()).id, 'dnd');
@@ -119,6 +121,34 @@ describe('settings and statuses', () => {
     await writeFile(join(process.env.IAMWORKING_HOME, 'config.json'), '{oops');
     await assert.rejects(getToken(), /damaged/);
     await writeFile(join(process.env.IAMWORKING_HOME, 'config.json'), JSON.stringify(real));
+  });
+});
+
+describe('the command', () => {
+  // A port that doesn't exist: the command gets as far as the light without changing a real one.
+  const missing = process.platform === 'win32' ? 'COM255' : '/dev/ttyACM255';
+  const cli = fileURLToPath(new URL('../helper/cli.mjs', import.meta.url));
+  const run = (...args) => {
+    const r = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
+    return { code: r.status, out: r.stdout, err: r.stderr };
+  };
+
+  test('a status works with or without "set"', () => {
+    for (const args of [['set', 'dnd'], ['dnd'], ['/brb'], ['hot', 'pink']]) {
+      const r = run(...args, '--light', missing);
+      assert.equal(r.code, 1, args.join(' '));
+      assert.match(r.err, /isn't there/, args.join(' '));
+    }
+  });
+
+  test('commands come first, and unknown words are refused', () => {
+    assert.match(run('list').out, /^busy +solid red/m);
+    const r = run('nonsense', '--light', missing);
+    assert.deepEqual([r.code, /unknown command "nonsense"/.test(r.err)], [2, true]);
+  });
+
+  test('no command is also a status, which would hide it', () => {
+    for (const c of ['set', 'list', 'status', 'lights', 'use', 'serve', 'url', 'new-token', 'help']) assert.equal(resolveCommand(c), null, c);
   });
 });
 
@@ -176,7 +206,7 @@ describe('local web address', () => {
 
   test('reports the last status and the list', async () => {
     assert.equal((await call(`/status?token=${token}`)).body.status.id, 'away');
-    assert.equal((await call(`/statuses?token=${token}`)).body.statuses.length, 8);
+    assert.equal((await call(`/statuses?token=${token}`)).body.statuses.length, STATUSES.length);
   });
 
   test('explains mistakes', async () => {

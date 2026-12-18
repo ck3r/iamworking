@@ -12,7 +12,7 @@ $('close').addEventListener('click', () => window.close());
 
 async function run() {
   const r = resolveCommand(new URLSearchParams(location.search).get('s'));
-  if (!r || !isValidCmd(r.cmd)) return done('Unknown status', 'Type dnd, available, meeting, away, off, a color name or a hex code.');
+  if (!r || !isValidCmd(r.cmd)) return done('Unknown status', 'Type dnd, busy, available, meeting, away, off, a color name or a hex code.');
   const color = mainColor(r.cmd);
   $('bulb').style.backgroundColor = color;
   $('bulb').style.boxShadow = color === '#000000' ? 'none' : `0 0 18px ${color}`;

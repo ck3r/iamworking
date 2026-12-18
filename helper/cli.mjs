@@ -7,7 +7,7 @@ import { createHelperServer, listen } from './server.mjs';
 
 const HELP = `Usage: iamworking <command>
 
-  set <status>       set the light: a status, a color name or a hex code
+  <status>           set the light: a status, a color name or a hex code
   list               show the statuses you can use
   status             show the last status set by this helper
   lights             show the lights attached to this computer
@@ -17,7 +17,7 @@ const HELP = `Usage: iamworking <command>
   new-token          replace the secret token; old addresses stop working
   help               show this
 
-Set a different light just once with --light, as in: iamworking set dnd --light COM5`;
+Set a different light just once with --light, as in: iamworking dnd --light COM5`;
 
 class UsageError extends Error {}
 
@@ -107,8 +107,9 @@ function parseArgs(argv) {
 
 try {
   const { name, words, light } = parseArgs(process.argv.slice(2));
-  if (!Object.hasOwn(COMMANDS, name)) throw new UsageError(`unknown command "${name}"; see: iamworking help`);
-  await COMMANDS[name](words, { light });
+  if (Object.hasOwn(COMMANDS, name)) await COMMANDS[name](words, { light });
+  else if (resolveCommand([name, ...words].join(' '))) await COMMANDS.set([name, ...words], { light });   // "iamworking dnd"
+  else throw new UsageError(`unknown command "${name}"; see: iamworking help`);
 } catch (e) {
   if (!(e instanceof UsageError || e instanceof LightError)) throw e;
   console.error(`iamworking: ${e.message}`);

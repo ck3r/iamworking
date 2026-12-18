@@ -19,7 +19,7 @@ The four core statuses
 - blue (in a meeting)
 - purple (away)
 
-The web app adds yellow, party, police, off and any custom color.
+The web app adds busy (solid red), yellow, party, police, off and any custom color.
 
 ## Two ways to use it
 | | [Web app](#web-app) | [Scripts](#scripts) |
@@ -27,9 +27,9 @@ The web app adds yellow, party, police, off and any custom color.
 | **Best for** | Setting your status by hand | Automation: other programs changing the light |
 | **Setup** | Open a link, click **Connect light** | Download per OS, set the serial port, run from a terminal or scheduler |
 | **Works on** | Chrome or Edge on Windows, macOS, Linux, ChromeOS | Windows (`.bat`), macOS (`.command`), Linux (serial terminal) |
-| **How you change it** | Buttons, keys `1`–`7`/`0`, pop-out window, address bar (`status dnd`), app icon menu | Double-click a file, or call it from another tool |
+| **How you change it** | Buttons, keys `1`–`8`/`0`, pop-out window, address bar (`status dnd`), app icon menu | Double-click a file, or call it from another tool |
 | **Finds the light** | Automatically, remembers it | You set the port |
-| **Statuses** | 8 presets + any color | The files in each folder |
+| **Statuses** | 9 presets + any color | The files in each folder |
 | **Runs without you** | Only the Claude outage alert, while the page is open | Yes: anything that can run a command |
 
 **Rule of thumb:** use the web app to set your status. Use the scripts when something else should set it for you, such as a scheduled task, a Slack integration, or [Claude Code](#claude-code-status-light). Both can share one light; whichever changes it last wins.
@@ -79,6 +79,7 @@ With the page (or the installed app, or the pop-out) focused, press a single key
 | `5` | Yellow | Pulsing yellow |
 | `6` | Party | Red, green and blue cycle |
 | `7` | Police | Red and blue flashes |
+| `8` | Busy | Solid red |
 | `0` | Off | Off |
 
 - Keys are ignored while you're typing in a field, such as the color picker, and when held down, so they never fire twice by accident.
@@ -89,10 +90,12 @@ With the page (or the installed app, or the pop-out) focused, press a single key
 Click **Install app** on the page, or the install icon in the address bar. You get a status light app with its own window that works offline. Right-click its taskbar or dock icon to jump straight to **Do not disturb**, **Available**, **In a meeting** or **Away**.
 
 ### Pop-out controller
-Click **Pop out** to get a small window that stays on top of everything else, with all eight statuses one click away. It closes when you close the page or app. Needs Chrome or Edge 116+ on a computer.
+Click **Pop out** to get a small window that stays on top of everything else, with all nine statuses one click away. It closes when you close the page or app. Needs Chrome or Edge 116+ on a computer.
 
 ### From the address bar or a link
 Any link to the page with `?s=` sets the light, for example `https://iamwork.ing/?s=dnd`. The page sets the status, then tidies the address back to plain `iamwork.ing/` so a reload doesn't repeat it.
+
+There's a short form too: `iamwork.ing/dnd`, `iamwork.ing/brb` or `iamwork.ing/orange`.
 
 **Set up the `status` shortcut (once).** This lets you type `status dnd` in the address bar from any tab:
 1. Open your browser's search engine settings:
@@ -111,22 +114,23 @@ If you've visited the page before, Chrome may already list it under **Inactive s
 **Use it:**
 1. Click the address bar, or press `Ctrl+L` (`Cmd+L` on a Mac).
 2. Type `status`, then press **Space** or **Tab**. The address bar shows "Search iamwork.ing".
-3. Type a status or color, for example `dnd`, and press **Enter**.
+3. Type a status or color, for example `dnd` or `/dnd`, and press **Enter**.
 
 The page opens in the current tab and sets the light. You can leave that tab open or close it; the light keeps the status either way.
 
-Typing is forgiving: capitals, extra spaces, dashes and underscores don't matter, so `DND`, `do not disturb` and `do-not-disturb` all work. Text the page doesn't recognize shows an error and leaves the light alone.
+Typing is forgiving: capitals, extra spaces, dashes and underscores don't matter, so `DND`, `do not disturb` and `do-not-disturb` all work. So does a slash in front, as in Microsoft Teams: `/available`, `/busy`, `/dnd`, `/brb`, `/away`, `/offline`. Text the page doesn't recognize shows an error and leaves the light alone.
 
 | Type | Sets |
 |---|---|
-| `dnd`, `busy`, `do not disturb` | Do not disturb |
+| `dnd`, `do not disturb` | Do not disturb |
+| `busy` | Busy |
 | `available`, `free`, `online`, `avail` | Available |
 | `meeting`, `call`, `mtg` | In a meeting |
-| `away`, `brb`, `afk`, `lunch` | Away |
+| `away`, `brb`, `be right back`, `afk`, `lunch` | Away |
 | `yellow` | Yellow |
 | `party`, `rgb`, `rainbow` | Party |
 | `police` | Police |
-| `off`, `none`, `dark` | Off |
+| `off`, `offline`, `none`, `dark` | Off |
 | `orange`, `hot pink`, `teal` | Any [CSS color name](https://developer.mozilla.org/docs/Web/CSS/named-color), shown solid |
 | `ff8800`, `f80` | Any hex code, 6 or 3 digits, shown solid. In a link, leave out the `#` or write it as `%23`. |
 
@@ -136,10 +140,10 @@ The same links work for bookmarks, desktop shortcuts, or anything that can open 
 Tick **Claude outages** to have the light flash red and blue while [Claude](https://status.claude.com) has a partial or major outage, then go back to your status. It checks every 5 minutes while the page is open.
 
 ### Run or host it yourself
-- The app lives in [`docs/`](./docs): `index.html` (page and security policy), `app.js`, `core.js` (shared with the extension), `app.css`, `manifest.webmanifest`, `sw.js` (offline support), `opensearch.xml` and `icons/`. No build step or dependencies.
+- The app lives in [`docs/`](./docs): `index.html` (page and security policy), `app.js`, `core.js` (shared with the extension), `app.css`, `manifest.webmanifest`, `sw.js` (offline support), `opensearch.xml`, `404.html` and `404.js` (short links like `/dnd`) and `icons/`. No build step or dependencies.
 - Browsers only allow USB access on `https://` or `localhost`. To run it locally: `python -m http.server --directory docs`, then open http://localhost:8000.
 - Hosting (repo owner, once): Settings → Pages → Deploy from a branch → `main`, folder `/docs`. The custom domain comes from [`docs/CNAME`](./docs/CNAME) (`iamwork.ing`); once its DNS is set up and the certificate is issued, turn on **Enforce HTTPS**. GitHub then redirects `ck3r.github.io/iamworking` to `iamwork.ing`.
-- Self-hosting on your own domain: change `docs/CNAME` and the two addresses in `docs/opensearch.xml`.
+- Self-hosting on your own domain: change `docs/CNAME` and the two addresses in `docs/opensearch.xml`. Short links like `/dnd` need a host that shows `404.html` for missing pages, with the app at the top of the domain.
 - After changing any file in `docs/`, bump `CACHE` in `sw.js` (for example `status-light-v7`) so installed copies drop their old files.
 
 ### Security and privacy
@@ -171,7 +175,7 @@ To check the download, compare its SHA-256 with the one on the release page. In 
 - Prefer the source? Clone the repo and pick its `extension` folder in step 4 instead.
 
 **Using it:**
-- Click the toolbar icon for the status buttons, keys `1`–`7`/`0`, and a custom color. While the menu is open, the icon blinks like the light; when it's closed, it shows your status color with a short badge (DND, MTG, AWAY, OFF).
+- Click the toolbar icon for the status buttons, keys `1`–`8`/`0`, and a custom color. While the menu is open, the icon blinks like the light; when it's closed, it shows your status color with a short badge (DND, BUSY, MTG, AWAY, OFF).
 - Type `status` then a space in the address bar, then `dnd`, `away`, `orange` or any word from the [table above](#from-the-address-bar-or-a-link), and press Enter. A small window sets the light and closes itself. No search-engine setup needed.
 - **Open in a tab** at the bottom of the menu gives the same controls in a full tab.
 - Tick **Alert me during Claude outages** to have the icon turn red and blue, with one notification, while status.claude.com reports a Claude Code outage. Unlike the web app, the extension can't flash the light itself during an outage: browsers don't let an extension's background reach USB devices, only its open windows.
@@ -192,7 +196,7 @@ The [Extension release](.github/workflows/extension-release.yml) workflow then c
 
 ```sh
 npm install -g ./helper
-iamworking set dnd
+iamworking dnd
 ```
 
 `iamworking serve` adds a web address that only your own computer can reach, for tools that can open an address but not run a command. Setup, Stream Deck steps and hotkeys: [helper/README.md](./helper/README.md).

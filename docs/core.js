@@ -6,14 +6,15 @@
 // a sequence, each color held for tttt milliseconds.
 // `also` lists extra words accepted in ?s= links and the address-bar keyword.
 export const STATUSES = [
-  { id: 'dnd',       name: 'Do not disturb', short: 'DND',     badge: 'DND',  hint: 'blinking red', key: '1', cmd: 'B#FF0000-0600#000000-0200', also: ['busy', 'donotdisturb', 'do not disturb'] },
+  { id: 'dnd',       name: 'Do not disturb', short: 'DND',     badge: 'DND',  hint: 'blinking red', key: '1', cmd: 'B#FF0000-0600#000000-0200', also: ['donotdisturb', 'do not disturb'] },
+  { id: 'busy',      name: 'Busy',           short: 'Busy',    badge: 'BUSY', hint: 'solid red',    key: '8', cmd: '#FF0000', also: [] },
   { id: 'available', name: 'Available',      short: 'Free',    badge: '',     hint: 'green',        key: '2', cmd: '#00FF00', also: ['free', 'online', 'avail'] },
   { id: 'meeting',   name: 'In a meeting',   short: 'Meeting', badge: 'MTG',  hint: 'blue',         key: '3', cmd: '#00FFFF', also: ['call', 'mtg', 'in a meeting'] },
-  { id: 'away',      name: 'Away',           short: 'Away',    badge: 'AWAY', hint: 'purple',       key: '4', cmd: '#FF0066', also: ['brb', 'afk', 'lunch'] },
+  { id: 'away',      name: 'Away',           short: 'Away',    badge: 'AWAY', hint: 'purple',       key: '4', cmd: '#FF0066', also: ['brb', 'be right back', 'afk', 'lunch'] },
   { id: 'yellow',    name: 'Yellow',         short: 'Yellow',  badge: '',     hint: 'pulsing',      key: '5', cmd: 'B#FF6600-0600#000000-0200', also: [] },
   { id: 'party',     name: 'Party',          short: 'Party',   badge: '',     hint: 'RGB cycle',    key: '6', cmd: 'B#FF0000-0100#00FF00-0100#0000FF-0100', also: ['rgb', 'rainbow'] },
   { id: 'police',    name: 'Police',         short: 'Police',  badge: '',     hint: 'red / blue',   key: '7', cmd: 'B#FF0000-0200#000000-0020#0000FF-0200#000000-0020', also: [] },
-  { id: 'off',       name: 'Off',            short: 'Off',     badge: 'OFF',  hint: 'light off',    key: '0', cmd: '#000000', also: ['none', 'dark'] },
+  { id: 'off',       name: 'Off',            short: 'Off',     badge: 'OFF',  hint: 'light off',    key: '0', cmd: '#000000', also: ['offline', 'none', 'dark'] },
 ];
 export const OUTAGE_CMD = STATUSES.find(s => s.id === 'police').cmd;
 
@@ -59,9 +60,10 @@ function scratchContext() {
 }
 
 // Accepts a status word ("dnd", "away"...), a CSS color name ("orange", "hot pink") or a hex code.
+// A leading slash is fine, as in chat apps: "/dnd".
 // Returns { id, name, cmd } or null.
 export function resolveCommand(text) {
-  const t = String(text || '').slice(0, MAX_INPUT).trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+  const t = String(text || '').slice(0, MAX_INPUT).trim().toLowerCase().replace(/^\/\s*/, '').replace(/[\s_-]+/g, ' ');
   if (!t) return null;
   const s = STATUSES.find(x => x.id === t || x.name.toLowerCase() === t || x.also.includes(t));
   if (s) return { id: s.id, name: s.name, cmd: s.cmd };

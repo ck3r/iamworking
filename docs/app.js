@@ -241,7 +241,7 @@ function runCommand(text, source) {
   const shown = clip(String(text), 32);
   const s = resolveCommand(text);
   if (!s) {
-    showError(`Unknown status "${shown}". Try dnd, available, meeting, away, off, a color name like orange, or a hex code.`);
+    showError(`Unknown status "${shown}". Try dnd, busy, available, meeting, away, off, a color name like orange, or a hex code.`);
     log(`${source}: unknown "${shown}"`);
     return;
   }
@@ -294,7 +294,7 @@ async function togglePip() {
   if (pipWin) { pipWin.close(); return; }
   let win;
   try {
-    win = await documentPictureInPicture.requestWindow({ width: 300, height: 180 });
+    win = await documentPictureInPicture.requestWindow({ width: 340, height: 180 });
   } catch (e) {
     showError('Could not open the pop-out: ' + e.message);
     return;

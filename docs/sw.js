@@ -2,7 +2,7 @@
 // Pages and files are fetched fresh when online (so updates show up right away) and
 // served from the cache when offline. Only this site's own files are ever cached;
 // status.claude.com and anything else cross-origin is left alone.
-const CACHE = 'status-light-v7';
+const CACHE = 'status-light-v8';
 const FILES = [
   './',
   './index.html',
@@ -44,7 +44,14 @@ self.addEventListener('fetch', e => {
         }
         return res;
       })
-      .catch(async () => (await caches.match(key, { ignoreSearch: true }))
-        || (req.mode === 'navigate' ? caches.match('./') : Response.error()))
+      .catch(async () => {
+        const hit = await caches.match(key, { ignoreSearch: true });
+        if (hit || req.mode !== 'navigate') return hit || Response.error();
+        // Short links (/dnd) have no page of their own. Online, 404.html sends them on.
+        const home = self.registration.scope;
+        const word = url.href.slice(home.length).split(/[?#]/)[0].replace(/\/$/, '');
+        if (/^[^/.]+$/.test(word)) return Response.redirect(home + '?s=' + word);
+        return caches.match('./');
+      })
   );
 });

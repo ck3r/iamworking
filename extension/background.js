@@ -105,7 +105,7 @@ chrome.alarms.onAlarm.addListener(a => { if (a.name === ALARM) checkClaude(); })
 
 // ---- address-bar keyword: "status dnd" --------------------------------------
 const escapeXml = s => s.replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
-const HELP = 'Type dnd, available, meeting, away, off, a color name or a hex code';
+const HELP = 'Type dnd, busy, available, meeting, away, off, a color name or a hex code';
 
 chrome.omnibox.onInputStarted.addListener(() => {
   chrome.omnibox.setDefaultSuggestion({ description: HELP });
@@ -116,7 +116,7 @@ chrome.omnibox.onInputChanged.addListener((text, suggest) => {
   chrome.omnibox.setDefaultSuggestion({
     description: r ? `Set the light to <match>${escapeXml(r.name)}</match>` : HELP,
   });
-  const t = text.trim().toLowerCase();
+  const t = text.trim().toLowerCase().replace(/^\/\s*/, '');
   suggest(STATUSES
     .filter(s => t && (s.id.startsWith(t) || s.name.toLowerCase().startsWith(t) || s.also.some(a => a.startsWith(t))))
     .filter(s => !r || s.id !== r.id)

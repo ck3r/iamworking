@@ -130,7 +130,9 @@ describe('resolveCommand', () => {
   test('status ids, names and extra words', () => {
     assert.equal(resolveCommand('dnd').id, 'dnd');
     assert.equal(resolveCommand('Do not disturb').id, 'dnd');
-    assert.equal(resolveCommand('busy').id, 'dnd');
+    assert.equal(resolveCommand('busy').cmd, '#FF0000');
+    assert.equal(resolveCommand('offline').id, 'off');
+    assert.equal(resolveCommand('be right back').id, 'away');
     assert.equal(resolveCommand('afk').id, 'away');
     assert.equal(resolveCommand('mtg').cmd, cmdOf('meeting'));
     assert.equal(resolveCommand('rainbow').id, 'party');
@@ -140,6 +142,14 @@ describe('resolveCommand', () => {
     for (const t of ['  DND ', 'do-not-disturb', 'do_not_disturb', 'Do   Not  Disturb']) {
       assert.equal(resolveCommand(t)?.id, 'dnd', t);
     }
+  });
+
+  test('a leading slash, as in chat apps', () => {
+    for (const [t, id] of [['/available', 'available'], ['/busy', 'busy'], ['/dnd', 'dnd'], ['/brb', 'away'],
+      ['/away', 'away'], ['/offline', 'off'], [' / DND', 'dnd'], ['/orange', 'custom']]) {
+      assert.equal(resolveCommand(t)?.id, id, t);
+    }
+    for (const t of ['/', '//dnd', '/dnd/x']) assert.equal(resolveCommand(t), null, t);
   });
 
   test('hex codes, 6 or 3 digits, with or without #', () => {
