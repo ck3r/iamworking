@@ -21,6 +21,9 @@ export const OUTAGE_CMD = STATUSES.find(s => s.id === 'police').cmd;
 // Everything sent to the light must match this: one color, or a short blink sequence.
 export const CMD_RE = /^(?:#[0-9A-F]{6}|B(?:#[0-9A-F]{6}-\d{4}){1,16})$/;
 export const HEX_RE = /^#[0-9A-F]{6}$/;
+// A color blinking at the pace of Do not disturb, the only blinking a custom color may have.
+export const pulseCmd = hex => `B${hex}-0600#000000-0200`;
+const PULSE_RE = /^B#[0-9A-F]{6}-0600#000000-0200$/;
 export const MAX_INPUT = 64;     // longest command text we look at
 export const MAX_NAME = 48;      // longest status name we show
 
@@ -47,7 +50,7 @@ export function sanitizeChosen(c) {
   if (!c || typeof c !== 'object') return null;
   const preset = STATUSES.find(s => s.id === c.id);
   if (preset) return { id: preset.id, name: preset.name, cmd: preset.cmd };
-  if (c.id === 'custom' && typeof c.cmd === 'string' && HEX_RE.test(c.cmd)) {
+  if (c.id === 'custom' && typeof c.cmd === 'string' && (HEX_RE.test(c.cmd) || PULSE_RE.test(c.cmd))) {
     const name = typeof c.name === 'string' ? clip(c.name, MAX_NAME) : `Custom ${c.cmd}`;
     return { id: 'custom', name, cmd: c.cmd };
   }

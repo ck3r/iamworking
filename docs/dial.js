@@ -1,0 +1,171 @@
+// The status dial: labels around the edge of a big round light.
+// Clicking a label picks it at once. Turning the dial (scroll, drag or arrow keys) picks whatever
+// it stops on, but only after it has been still for a second, so the light doesn't flash through
+// every status on the way.
+import { paintMark } from './colors.js';
+
+export const SETTLE_MS = 1000;
+const STEP = 19;            // degrees between statuses
+const SVG = 'http://www.w3.org/2000/svg';
+
+export function createDial({ stage, knob, ticks, list, statuses, reducedMotion, onPick, onTap }) {
+  const N = statuses.length;
+  const mod = n => ((n % N) + N) % N;
+  let current = -1;         // the chosen status, or -1 for none (a custom color, or nothing yet)
+  let pos = 0;              // counts statuses, and keeps growing as the dial turns
+  let target = 0;
+  let rest = 0;             // where the dial was when the status was chosen
+  let frame = 0;
+  let timer = 0;
+  let R = 230, X = 0;
+
+  const ring = document.createElementNS(SVG, 'g');
+  for (let i = 0; i < 90; i++) {
+    const l = document.createElementNS(SVG, 'line');
+    l.setAttribute('x1', i % 5 ? 95 : 93);
+    l.setAttribute('x2', 99);
+    l.setAttribute('transform', `rotate(${i * 4})`);
+    if (i % 5 === 0) l.setAttribute('class', 'major');
+    ring.append(l);
+  }
+  ticks.append(ring);
+
+  const opts = statuses.map((s, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'opt';
+    b.setAttribute('role', 'radio');
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = s.name;
+    const key = document.createElement('kbd');
+    key.textContent = s.key;
+    b.append(paintMark(document.createElement('span'), s.cmd), name, key);
+    b.addEventListener('click', () => onPick(statuses[i]));
+    list.append(b);
+    return b;
+  });
+
+  function draw() {
+    const mid = stage.clientHeight / 2;
+    const grow = stage.clientWidth < 640 ? .55 : 1;
+    // With no current status, none is enlarged until the dial turns.
+    const emphasis = current < 0 ? Math.min(1, Math.abs(pos - rest)) : 1;
+    opts.forEach((b, i) => {
+      const off = mod(i - pos + N / 2) - N / 2;
+      const a = off * STEP * Math.PI / 180;
+      const near = Math.max(0, 1 - Math.abs(off)) * emphasis;
+      const reach = R * 1.09 + near * 14;
+      b.style.transform = `translate(${X + reach * Math.cos(a)}px, ${mid + reach * Math.sin(a)}px) translateY(-50%) scale(${1 + near * grow})`;
+      b.style.opacity = Math.max(0, Math.min(1, (N / 2 - Math.abs(off)) * 2.5));   // fades where the list wraps around
+    });
+    ring.setAttribute('transform', `rotate(${-pos * STEP})`);
+  }
+
+  function animate() {
+    cancelAnimationFrame(frame);
+    const move = () => {
+      const d = target - pos;
+      pos = reducedMotion.matches || Math.abs(d) < .002 ? target : pos + d * .18;
+      draw();
+      if (pos !== target) frame = requestAnimationFrame(move);
+    };
+    move();
+  }
+
+  function settleSoon() {
+    clearTimeout(timer);
+    timer = setTimeout(() => onPick(statuses[mod(Math.round(target))]), SETTLE_MS);
+  }
+
+  function turnBy(n) {
+    target = Math.round(target) + n;
+    animate();
+    settleSoon();
+  }
+
+  // Show the chosen status (an index, or -1). Any turn still waiting to settle is dropped.
+  function show(i) {
+    clearTimeout(timer);
+    current = i;
+    target = Math.round(target);
+    if (i >= 0) target += mod(i - target + Math.floor(N / 2)) - Math.floor(N / 2);   // the short way around
+    rest = target;
+    opts.forEach((b, j) => {
+      b.classList.toggle('on', j === i);
+      b.setAttribute('aria-checked', String(j === i));
+      b.tabIndex = j === mod(target) ? 0 : -1;
+    });
+    animate();
+  }
+
+  function measure() {
+    const w = stage.clientWidth;
+    if (!w) return;
+    R = Math.max(120, Math.min(250, w * .27));
+    X = w < 640 ? Math.min(0, (w - 375) * .6) : R * .12;
+    stage.style.setProperty('--r', `${R}px`);
+    stage.style.setProperty('--x', `${X}px`);
+    stage.style.setProperty('--h', `${Math.round(R * 2.45 + 30)}px`);
+    draw();
+  }
+
+  // ---- drag, or click the light itself ----
+  knob.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    knob.setPointerCapture(e.pointerId);
+    knob.classList.add('drag');
+    const waiting = target !== rest;
+    clearTimeout(timer);
+    const y0 = e.clientY, from = target;
+    let moved = false;
+    const move = ev => {
+      moved ||= Math.abs(ev.clientY - y0) > 4;
+      if (!moved) return;
+      pos = target = from - (ev.clientY - y0) / (R * STEP * Math.PI / 180);
+      cancelAnimationFrame(frame);
+      draw();
+    };
+    const end = ev => {
+      knob.classList.remove('drag');
+      knob.removeEventListener('pointermove', move);
+      knob.removeEventListener('pointerup', end);
+      knob.removeEventListener('pointercancel', end);
+      if (moved) turnBy(0);
+      else {
+        if (waiting) settleSoon();
+        if (ev.type === 'pointerup') onTap();
+      }
+    };
+    knob.addEventListener('pointermove', move);
+    knob.addEventListener('pointerup', end);
+    knob.addEventListener('pointercancel', end);
+  });
+
+  // ---- scroll: over the light and the labels. To the right of them the page scrolls as usual. ----
+  let wheel = 0, turnedAt = 0;
+  stage.addEventListener('wheel', e => {
+    if (e.ctrlKey || !e.deltaY || !(e.target === stage || knob.contains(e.target) || list.contains(e.target))) return;
+    if (e.clientX > Math.max(...opts.map(b => b.getBoundingClientRect().right))) return;
+    e.preventDefault();
+    wheel += e.deltaMode ? e.deltaY * 40 : e.deltaY;
+    if (Math.abs(wheel) < 50) return;
+    const dir = Math.sign(wheel);
+    wheel = 0;
+    if (e.timeStamp - turnedAt < 60) return;   // keeps a trackpad flick from spinning it
+    turnedAt = e.timeStamp;
+    turnBy(dir);
+  }, { passive: false });
+
+  // ---- arrow keys ----
+  list.addEventListener('keydown', e => {
+    const dir = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!dir || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    turnBy(dir);
+    opts[mod(target)].focus({ preventScroll: true });
+  });
+
+  new ResizeObserver(measure).observe(stage);
+  return { show, measure };
+}

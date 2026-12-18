@@ -5,12 +5,15 @@ import {
   STATUSES, OUTAGE_CMD, HEX_RE, MAX_NAME, isValidCmd, clip, parseCmd, sanitizeChosen,
   resolveCommand, drawLight, writeToPort, fetchClaudeStatus,
 } from './core.js';
+import { COLORS, colorStatus, blinks, paintMark, createGlow } from './colors.js';
+import { createDial } from './dial.js';
+import { cleanDay, addEntry, totals, duration, blocks } from './today.js';
 
 // ---- refuse to run inside another site's frame (clickjacking) ----------------
 if (window.top !== window.self) {
   const app = document.getElementById('app');
   const box = document.createElement('div');
-  box.className = 'framed';
+  box.className = 'plain';
   const p = document.createElement('p');
   p.append('For your safety, the status light only works when opened directly. ');
   const a = document.createElement('a');
@@ -72,7 +75,7 @@ function log(msg) {
 function showError(msg) {
   const b = $('error');
   b.textContent = msg || '';
-  b.classList.toggle('show', !!msg);
+  b.hidden = !msg;
 }
 window.addEventListener('unhandledrejection', e => log('error: ' + ((e.reason && e.reason.message) || e.reason)));
 document.addEventListener('securitypolicyviolation', e => console.warn('blocked by the page security policy:', e.violatedDirective, e.blockedURI));
@@ -98,10 +101,12 @@ function setFavicon(url) {
   favicon.href = url;
 }
 
-// ---- light preview: on-page bulb, pop-out bulb and favicon -------------------
+// ---- light preview: on-page light, pop-out bulb and favicon -------------------
+const glow = createGlow($('disc'));
 let previewTimer = null;
 function preview(cmd) {
   clearTimeout(previewTimer);
+  glow(cmd, !REDUCED_MOTION.matches && document.visibilityState !== 'hidden');
   if (!cmd) {
     setFavicon(DEFAULT_FAVICON);
     return;
@@ -117,8 +122,8 @@ function preview(cmd) {
   let i = 0;
   const tick = () => {
     const c = animate ? steps[i].color : still.color;
-    for (const bulb of [$('bulb'), pipWin && pipWin.document.getElementById('bulb')]) {
-      if (!bulb) continue;
+    const bulb = pipWin && pipWin.document.getElementById('bulb');
+    if (bulb) {
       bulb.style.backgroundColor = c;
       bulb.style.boxShadow = c === '#000000' ? 'none' : `0 0 24px ${c}`;
     }
@@ -176,23 +181,23 @@ function portName(p) {
   return i.usbVendorId ? `USB device ${hex(i.usbVendorId)}:${hex(i.usbProductId)}` : 'Serial device';
 }
 
-let connState = { state: '', text: 'Not connected' };
+let connState = { state: '', text: 'No light connected' };
 function setConn(state, text) {
   connState = { state, text };
-  for (const d of docs()) {
-    const c = d.getElementById('conn');
+  $('conn').textContent = text;
+  if (pipWin) {
+    const c = pipWin.document.getElementById('conn');
     c.classList.toggle('ok', state === 'ok');
     c.classList.toggle('err', state === 'err');
     c.title = text;
   }
-  $('connText').textContent = text;
   renderLights();
 }
 
 // One button per light, whenever there's another light to switch to.
 function renderLights() {
   const others = lights.some(p => p !== port);
-  $('lights').classList.toggle('hidden', !others);
+  $('lights').hidden = !others;
   $('lights').replaceChildren(...(others ? lights : []).map(p => {
     const b = h(document, 'button', { type: 'button' }, `Light ${lightNumber(p)}`);
     b.setAttribute('aria-pressed', String(p === port));
@@ -267,23 +272,113 @@ function choose(s) {
   if (!s || !isValidCmd(s.cmd)) return;
   chosen = { id: s.id, name: clip(s.name, MAX_NAME), cmd: s.cmd };
   store.set('chosen', chosen);
-  if (s.id === 'custom') $('customColor').value = s.cmd.toLowerCase();
+  store.set('today', addEntry(store.get('today', []), chosen, Date.now()));
+  showChosen();
   apply({ force: true });   // a click always resends, in case something else changed the light
 }
-
-// The main page, plus the pop-out window while it's open.
-function docs() { return pipWin ? [document, pipWin.document] : [document]; }
 
 function renderNow() {
   const want = effective();
   document.title = want ? `${want.name} · iamwork.ing` : 'iamwork.ing';
-  for (const d of docs()) {
+  if (pipWin) {
+    const d = pipWin.document;
     d.getElementById('nowLabel').textContent = want ? want.name : 'No status set';
     for (const b of d.querySelectorAll('.status')) {
       b.setAttribute('aria-pressed', String(!!chosen && chosen.id === b.dataset.id));
     }
   }
   renderOutage();
+}
+
+// ---- the dial, colors and today ------------------------------------------------
+const dial = createDial({
+  stage: $('stage'), knob: $('knob'), ticks: $('ticks'), list: $('dial'),
+  statuses: STATUSES, reducedMotion: REDUCED_MOTION,
+  onPick: choose,
+  onTap: () => openPane($('pane').hidden),
+});
+
+function showChosen() {
+  dial.show(chosen ? STATUSES.findIndex(s => s.id === chosen.id) : -1);
+  renderPane();
+  renderToday();
+}
+
+let blink = false;   // what the color pane offers; nothing is sent until a color is picked
+const swatches = COLORS.map(c => {
+  const b = h(document, 'button', { type: 'button', className: 'swatch' });
+  b.addEventListener('click', () => choose(colorStatus(c.hex, blink)));
+  return { ...c, b };
+});
+
+function renderPane() {
+  for (const { b, name, hex } of swatches) {
+    const s = colorStatus(hex, blink);
+    b.replaceChildren(paintMark(h(document, 'span'), s.cmd), name);
+    if (s.id !== 'custom' && s.name !== name) b.append(h(document, 'small', {}, s.name));
+    b.setAttribute('aria-pressed', String(!!chosen && s.cmd === chosen.cmd));
+  }
+  for (const b of $('mode').children) b.setAttribute('aria-pressed', String((b.value === 'blink') === blink));
+  // With a custom color no status on the dial is current, so this button names it.
+  const custom = !!chosen && chosen.id === 'custom';
+  $('colorsMark').hidden = !custom;
+  if (custom) paintMark($('colorsMark'), chosen.cmd);
+  $('colorsText').textContent = custom ? chosen.name : 'Colors';
+}
+
+function openPane(open, moveFocus = false) {
+  if (open) {
+    blink = !!chosen && blinks(chosen.cmd);
+    if (chosen && chosen.id === 'custom') $('customColor').value = parseCmd(chosen.cmd)[0].color.toLowerCase();
+    renderPane();
+  }
+  $('pane').hidden = !open;
+  $('colors').setAttribute('aria-expanded', String(open));
+  if (moveFocus) (open ? $('pane').querySelector('.swatch[aria-pressed=true]') || swatches[0].b : $('colors')).focus();
+}
+
+// The time and status of a dot, in a tooltip at its top right.
+function showTip(dot, time, name) {
+  const tip = $('tip'), box = tip.parentElement.getBoundingClientRect(), r = dot.getBoundingClientRect();
+  $('tipTime').textContent = time;
+  $('tipName').textContent = name;
+  tip.hidden = false;
+  const room = document.documentElement.clientWidth - 8 - tip.offsetWidth;   // stay on the page
+  tip.style.left = `${Math.min(r.right - 8, room) - box.left}px`;
+  tip.style.top = `${r.top + 4 - tip.offsetHeight - box.top}px`;
+}
+
+function renderToday() {
+  $('tip').hidden = true;
+  const now = Date.now();
+  const day = cleanDay(store.get('today', []), now);
+  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const date = opts => new Date(now).toLocaleDateString([], opts);
+  $('dateDay').textContent = new Date(now).getDate();
+  $('dateMonth').textContent = date({ month: 'long' });
+  $('dateWeekday').textContent = date({ weekday: 'short' });
+  $('dateYear').textContent = new Date(now).getFullYear();
+  $('blocks').replaceChildren(...blocks(day, now).map(block => h(document, 'div', { className: 'block' },
+    h(document, 'p', {}, clock(block.t)),
+    h(document, 'div', {}, ...block.slots.map(slot => {
+      const dot = paintMark(h(document, 'span'), slot.entry && slot.entry.cmd);
+      dot.classList.toggle('now', slot.isNow);
+      dot.classList.toggle('later', slot.later);
+      dot.classList.toggle('past', !!slot.entry && !slot.isNow);
+      const name = slot.entry ? slot.entry.name : slot.later ? 'Not yet' : 'Nothing recorded';
+      dot.addEventListener('pointerenter', () => showTip(dot, clock(slot.t), name));
+      return dot;
+    })))));
+  $('totals').replaceChildren(...totals(day, now).map(x =>
+    h(document, 'li', {}, paintMark(h(document, 'span'), x.cmd), x.name, h(document, 'b', {}, duration(x.ms)))));
+  $('read').textContent = day.length ? 'Each dot is five minutes, each column half an hour. Rings are blinking.' : 'Choose a status to start your day.';
+  $('clearDay').hidden = !day.length;
+}
+
+// The first visit of a day starts it with the status the light already has.
+function startToday() {
+  if (chosen && !cleanDay(store.get('today', []), Date.now()).length) store.set('today', addEntry([], chosen, Date.now()));
+  renderToday();
 }
 
 // ---- commands from links, the address bar and app shortcuts ------------------
@@ -311,7 +406,7 @@ function commandFrom(href) {
   }
 }
 
-// ---- status buttons (main page and pop-out) ---------------------------------
+// ---- status buttons (pop-out) and number keys ---------------------------------
 function setSwatch(el, cmd) {
   const steps = parseCmd(cmd).filter(s => s.color !== '#000000');
   el.style.background = !steps.length ? '#000'
@@ -319,14 +414,10 @@ function setSwatch(el, cmd) {
     : `conic-gradient(${steps.map(s => s.color).join(',')},${steps[0].color})`;
 }
 
-function statusButton(doc, s, compact) {
+function statusButton(doc, s) {
   const sw = h(doc, 'span', { className: 'swatch' });
   setSwatch(sw, s.cmd);
-  const b = compact
-    ? h(doc, 'button', { type: 'button', className: 'status', title: `${s.name} (${s.key})` }, sw, h(doc, 'span', {}, s.short))
-    : h(doc, 'button', { type: 'button', className: 'status' }, sw,
-        h(doc, 'span', {}, h(doc, 'span', { className: 'name' }, s.name), h(doc, 'span', { className: 'hint' }, s.hint)),
-        h(doc, 'kbd', {}, s.key));
+  const b = h(doc, 'button', { type: 'button', className: 'status', title: `${s.name} (${s.key})` }, sw, h(doc, 'span', {}, s.short));
   b.dataset.id = s.id;
   b.setAttribute('aria-pressed', 'false');
   b.addEventListener('click', () => choose(s));
@@ -352,9 +443,8 @@ async function togglePip() {
   }
   const d = win.document;
   d.title = 'iamwork.ing';
-  d.head.append(h(d, 'link', { rel: 'stylesheet', href: new URL('app.css', document.baseURI).href }));
-  d.body.className = 'pip';
-  const grid = h(d, 'div', { className: 'pipgrid' }, ...STATUSES.map(s => statusButton(d, s, true)));
+  d.head.append(h(d, 'link', { rel: 'stylesheet', href: new URL('pip.css', document.baseURI).href }));
+  const grid = h(d, 'div', { className: 'pipgrid' }, ...STATUSES.map(s => statusButton(d, s)));
   d.body.append(
     h(d, 'div', { className: 'top' },
       h(d, 'div', { id: 'bulb', className: 'bulb', attrs: { 'aria-hidden': 'true' } }),
@@ -378,14 +468,15 @@ async function togglePip() {
 // ---- outage watch -------------------------------------------------------------
 function renderOutage() {
   const b = $('outage');
-  if (!outage) { b.classList.remove('show'); b.textContent = ''; return; }
-  b.classList.add('show');
+  b.hidden = !outage;
+  if (!outage) { b.textContent = ''; return; }
   b.textContent = outageDismissed
     ? `Claude outage: ${outage.description}. Light alerts dismissed until it's over.`
     : `Claude outage: ${outage.description}. The light is flashing red and blue${chosen ? `; it goes back to "${chosen.name}" when it's over` : ''}.`;
   if (!outageDismissed) {
     b.append(h(document, 'button', {
       type: 'button',
+      className: 'btn quiet',
       textContent: 'Dismiss',
       onclick: () => { outageDismissed = true; log('outage alert dismissed'); apply(); },
     }));
@@ -429,13 +520,25 @@ function setWatch(on) {
 
 // ---- setup ------------------------------------------------------------------
 function build() {
-  $('statuses').append(...STATUSES.map(s => statusButton(document, s, false)));
-
-  $('customBtn').addEventListener('click', () => {
-    const hex = $('customColor').value.toUpperCase();
-    if (HEX_RE.test(hex)) choose({ id: 'custom', name: `Custom ${hex}`, cmd: hex });
+  $('swatches').append(...swatches.map(x => x.b));
+  for (const b of $('mode').children) b.addEventListener('click', () => { blink = b.value === 'blink'; renderPane(); });
+  $('customColor').addEventListener('change', e => {
+    const hex = e.target.value.toUpperCase();
+    if (HEX_RE.test(hex)) choose(colorStatus(hex, blink));
   });
-  if (chosen && chosen.id === 'custom') $('customColor').value = chosen.cmd.toLowerCase();
+  $('colors').addEventListener('click', () => openPane($('pane').hidden, true));
+  $('paneClose').addEventListener('click', () => openPane(false, true));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pane').hidden) openPane(false, true); });
+  document.addEventListener('pointerdown', e => { if (!$('pane').hidden && !e.target.closest('#pane, #knob, #colors')) openPane(false); });
+
+  $('blocks').addEventListener('pointerleave', () => { $('tip').hidden = true; });
+  $('clearDay').addEventListener('click', () => { store.set('today', []); startToday(); });
+  setInterval(() => { if (document.visibilityState !== 'hidden') startToday(); }, 60_000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') startToday(); });
+
+  $('setupBtn').addEventListener('click', () => $('setup').showModal());
+  $('setupClose').addEventListener('click', () => $('setup').close());
+  $('setup').addEventListener('click', e => { if (e.target === $('setup')) $('setup').close(); });   // outside it
 
   document.addEventListener('keydown', onKey);
 
@@ -454,7 +557,7 @@ function build() {
 
   // pop-out
   if ('documentPictureInPicture' in window) {
-    $('pipBtn').classList.remove('hidden');
+    $('pipBtn').hidden = false;
     $('pipBtn').addEventListener('click', togglePip);
   }
 
@@ -463,16 +566,17 @@ function build() {
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
     installEvent = e;
-    $('installBtn').classList.remove('hidden');
+    $('installBtn').hidden = false;
+    $('installHint').hidden = true;
   });
   $('installBtn').addEventListener('click', async () => {
     if (!installEvent) return;
     installEvent.prompt();
     await installEvent.userChoice;
     installEvent = null;
-    $('installBtn').classList.add('hidden');
+    $('installBtn').hidden = true;
   });
-  window.addEventListener('appinstalled', () => { $('installBtn').classList.add('hidden'); log('installed as an app'); });
+  window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; log('installed as an app'); });
 }
 
 function registerServiceWorker() {
@@ -511,18 +615,20 @@ async function init() {
   }
 
   renderNow();
+  startToday();
+  showChosen();
   preview(chosen && chosen.cmd);
   registerServiceWorker();
 
   if (DEMO) {
-    $('demoTools').classList.remove('hidden');
+    $('demoTools').hidden = false;
     $('simOutage').addEventListener('click', () => setOutage({ description: 'Major System Outage (simulated)' }));
     $('simClear').addEventListener('click', () => setOutage(null));
     $('connectBtn').addEventListener('click', () => { const p = demoPort(); lights.push(p); usePort(p, 'Connected'); });
     log('demo mode: nothing is sent to a real light');
   } else if (!('serial' in navigator)) {
-    $('unsupported').classList.add('show');
-    $('connectBtn').disabled = true;
+    $('unsupported').hidden = false;
+    $('connectBtn').hidden = true;
   } else {
     $('connectBtn').addEventListener('click', connect);
     // Reconnect to a light this site was allowed to use before.

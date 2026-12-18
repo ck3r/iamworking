@@ -17,74 +17,89 @@
 <link rel="icon" id="favicon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="search" type="application/opensearchdescription+xml" title="iamwork.ing" href="opensearch.xml">
-<meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#161615" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e6e9eb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15181b" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="app.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<main id="app">
+<div id="app">
+<header>
   <h1>iamwork.ing</h1>
-  <p class="sub">Set your fit-statUSB light from the browser. Works in Chrome and Edge on Windows, macOS, Linux and ChromeOS.</p>
-
-  <noscript><div class="banner bad show">This page needs JavaScript to talk to the light.</div></noscript>
-  <div id="unsupported" class="banner bad" role="alert">
-    This browser can't talk to USB serial devices. Open this page in Chrome or Edge on a computer.
-    Or <a href="?demo">try the demo</a> without a light.
+  <div class="lights">
+    <span id="conn" role="status">No light connected</span>
+    <span id="lights" class="seg" role="group" aria-label="Your lights" hidden></span>
+    <button id="connectBtn" class="btn" type="button">Connect light</button>
+    <button id="pipBtn" class="btn" type="button" title="Keep a small always-on-top controller open" hidden>Pop out</button>
+    <button id="setupBtn" class="btn" type="button">Setup</button>
   </div>
-  <div id="outage" class="banner warn" role="status"></div>
-  <div id="error" class="banner bad" role="alert"></div>
+</header>
 
-  <section class="card">
-    <div class="row">
-      <div id="bulb" class="bulb" aria-hidden="true"></div>
-      <div class="grow">
-        <div class="now-label" id="nowLabel">No status set</div>
-        <div class="conn" id="conn"><span class="dot"></span><span id="connText">Not connected</span></div>
+<main>
+  <noscript><p class="banner bad">This page needs JavaScript to talk to the light.</p></noscript>
+  <p id="unsupported" class="banner bad" role="alert" hidden>
+    This browser can't talk to USB serial devices. Open this page in Chrome or Edge on a computer,
+    or <a href="?demo">try the demo</a> without a light.
+  </p>
+  <p id="outage" class="banner" role="status" hidden></p>
+  <p id="error" class="banner bad" role="alert" hidden></p>
+
+  <section id="stage" aria-label="Status">
+    <div id="knob" aria-hidden="true" title="Click for colors, drag to turn">
+      <svg id="ticks" viewBox="-100 -100 200 200"></svg>
+      <div id="disc"></div>
+    </div>
+    <div id="dial" role="radiogroup" aria-label="Status"></div>
+    <button id="colors" class="btn" type="button" aria-expanded="false" aria-controls="pane"><span id="colorsMark" hidden></span><span id="colorsText">Colors</span></button>
+    <div id="pane" role="dialog" aria-label="Colors" hidden>
+      <div class="seg" id="mode" role="group" aria-label="Solid or blinking">
+        <button type="button" value="solid">Solid</button>
+        <button type="button" value="blink">Blinking</button>
       </div>
-      <div class="actions">
-        <button id="pipBtn" class="hidden" type="button" title="Keep a small always-on-top controller open">Pop out</button>
-        <button id="installBtn" class="hidden" type="button" title="Install as an app">Install app</button>
-        <button id="connectBtn" class="primary" type="button">Connect light</button>
+      <button id="paneClose" class="btn quiet" type="button">Close</button>
+      <div id="swatches"></div>
+      <label><input type="color" id="customColor" value="#ff8800"> Any other color</label>
+    </div>
+  </section>
+
+  <section id="day" aria-labelledby="dayTitle">
+    <h2 id="dayTitle">
+      <span id="dateWeekday"></span>
+      <span id="dateDay"></span>
+      <span id="dateMonth"></span>
+      <span id="dateYear"></span>
+    </h2>
+    <div class="timeline">
+      <div id="blocks" aria-hidden="true"></div>
+      <div id="tip" aria-hidden="true" hidden><span id="tipTime"></span> <span id="tipName"></span></div>
+      <div class="under">
+        <p id="read"></p>
+        <button id="clearDay" class="btn quiet" type="button" hidden>Clear today</button>
       </div>
-    </div>
-    <div id="lights" class="lights hidden" role="group" aria-label="Your lights"></div>
-  </section>
-
-  <section class="card">
-    <h2>Status</h2>
-    <div class="grid" id="statuses"></div>
-    <div class="row custom">
-      <input type="color" id="customColor" value="#ff8800" aria-label="Custom color">
-      <button id="customBtn" type="button">Set custom color</button>
+      <ul id="totals"></ul>
     </div>
   </section>
+</main>
 
-  <section class="card">
-    <h2>Claude outages</h2>
-    <label class="check">
-      <input type="checkbox" id="watch">
-      <span>Flash red and blue while Claude has a partial or major outage
-        <span class="muted small block">Checks <a href="https://status.claude.com" target="_blank" rel="noopener noreferrer">status.claude.com</a> every 5 minutes while this tab is open, then goes back to your status when it's over.</span>
-      </span>
-    </label>
-    <p class="muted small mt-sm" id="watchInfo"></p>
-    <div id="demoTools" class="row mt hidden">
-      <button id="simOutage" type="button">Simulate outage</button>
-      <button id="simClear" type="button">Simulate all clear</button>
-    </div>
-  </section>
+<footer>
+  <p>Sets a fit-statUSB light from Chrome or Edge on a computer. Your statuses stay in this browser; nothing is sent anywhere except to your light, plus the optional check of status.claude.com.</p>
+</footer>
 
-  <section class="card">
-    <h2>Change it from the address bar</h2>
-    <p class="small mb-sm">Any link to this page with <code>?s=</code> sets the light, for example
-      <a id="exampleLink" href="?s=dnd"><code>?s=dnd</code></a>. Add it as a browser shortcut and type <code>status dnd</code> in the address bar:</p>
-    <ol class="steps small">
+<dialog id="setup" aria-labelledby="setupTitle">
+  <div class="bar">
+    <h2 id="setupTitle">Setup</h2>
+    <button id="setupClose" class="btn quiet" type="button">Close</button>
+  </div>
+
+  <section>
+    <h3>Change it from the address bar</h3>
+    <p>Short links set the light, for example <a id="exampleLink" href="?s=dnd"><code>?s=dnd</code></a>. Add this page as a browser shortcut and type <code>status dnd</code> in the address bar:</p>
+    <ol>
       <li>Chrome: Settings → Search engine → Manage search engines and site search. Edge: Settings → Privacy, search, and services → Address bar and search → Manage search engines.</li>
       <li>Next to <b>Site search</b>, click <b>Add</b>.</li>
-      <li>Name <code>iamwork.ing</code>, shortcut <code>status</code>, URL <code id="searchUrl"></code> <button id="copyUrl" class="tiny" type="button">Copy</button></li>
+      <li>Name <code>iamwork.ing</code>, shortcut <code>status</code>, URL <code id="searchUrl"></code> <button id="copyUrl" class="btn quiet" type="button">Copy</button></li>
     </ol>
-    <table class="cmds mt">
+    <table class="cmds">
       <tr><td><code>dnd</code></td><td>Do not disturb</td></tr>
       <tr><td><code>busy</code></td><td>Busy</td></tr>
       <tr><td><code>available</code> <code>free</code></td><td>Available</td></tr>
@@ -94,19 +109,32 @@
       <tr><td><code>off</code> <code>offline</code></td><td>Off</td></tr>
       <tr><td><code>orange</code> <code>hotpink</code> <code>ff8800</code></td><td>Any CSS color name or hex code, solid</td></tr>
     </table>
-    <p class="muted small mt-sm">Installed as an app? Right-click its icon for Do not disturb, Available, In a meeting and Away.</p>
   </section>
 
-  <section class="card">
-    <h2>Activity</h2>
+  <section>
+    <h3>Install as an app</h3>
+    <p>Get a window of its own that also works offline. Right-click its icon for Do not disturb, Available, In a meeting and Away.</p>
+    <button id="installBtn" class="btn" type="button" hidden>Install app</button>
+    <p id="installHint" class="note">If your browser can install it, there's an install icon in the address bar.</p>
+  </section>
+
+  <section>
+    <h3>Claude outages</h3>
+    <label class="check"><input type="checkbox" id="watch"> Flash red and blue while Claude has a partial or major outage</label>
+    <p class="note">Checks <a href="https://status.claude.com" target="_blank" rel="noopener noreferrer">status.claude.com</a> every 5 minutes while this page is open, then goes back to your status when it's over.</p>
+    <p id="watchInfo" class="note"></p>
+    <div id="demoTools" hidden>
+      <button id="simOutage" class="btn quiet" type="button">Simulate outage</button>
+      <button id="simClear" class="btn quiet" type="button">Simulate all clear</button>
+    </div>
+  </section>
+
+  <section>
+    <h3>Activity</h3>
+    <p class="note">The page opens the light only for a moment to change it, so other programs can share it. Whichever changes it last wins.</p>
     <pre id="log"></pre>
   </section>
-
-  <p class="muted small">
-    Nothing is sent anywhere except to your light, plus the optional check of status.claude.com.
-    The page only opens the light for a moment to change it, so other programs can share the light;
-    whichever changes it last wins.
-  </p>
-</main>
+</dialog>
+</div>
 </body>
 </html>

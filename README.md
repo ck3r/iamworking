@@ -58,8 +58,8 @@ No frameworks, no build step and no dependencies: plain JavaScript, HTML and CSS
 1. Plug in the fit-statUSB.
 2. Open the page in **Chrome, Edge or Brave** on Windows, macOS, Linux or ChromeOS. Firefox and Safari can't talk to USB devices, so the page tells you if your browser isn't supported.
 3. Click **Connect light**. The browser lists the USB devices it can see; pick the fit-statUSB (it may show as a USB serial device or "fit-statUSB") and click **Connect**.
-4. Click a status, or press its number key (see [Keyboard shortcuts](#keyboard-shortcuts)). The light changes right away, and the page shows the same color and blinking in its preview bulb.
-5. For any other color, use the color picker under the statuses and click **Set custom color**.
+4. Click a status, or press its number key (see [Keyboard shortcuts](#keyboard-shortcuts)). The light changes right away. You can also turn the dial: scroll over it, drag it, or use the arrow keys. The light changes one second after the dial stops, so it doesn't flash through every status on the way.
+5. For any other color, click the big round light (or **Colors**). Pick a color, solid or blinking. A color that already means a status picks that status: solid red is Busy, blinking red is Do not disturb.
 
 The page remembers the light and your last status. Next time, just open it: it reconnects on its own and puts your last status back on the light. If you set a status before the light is connected, the page keeps it and sends it as soon as you connect.
 
@@ -67,7 +67,7 @@ The page remembers the light and your last status. Next time, just open it: it r
 
 If the light doesn't respond, unplug it and plug it back in, then click **Connect light** again. Only one program can talk to the light at a time, so close any serial terminal that has it open.
 
-The tab's icon and title follow the light, blinking included, so you can see your status from the tab strip. With "reduce motion" turned on in your system settings, the on-screen previews hold still; the light itself still blinks.
+The tab's icon and title follow the light, blinking included, so you can see your status from the tab strip. Fast flashing, as in Police and Party, is slowed down on the page because it fills a large area; the light itself keeps its speed. With "reduce motion" turned on in your system settings, the on-screen previews hold still; the light itself still blinks.
 
 ### Keyboard shortcuts
 With the page (or the installed app, or the pop-out) focused, press a single key. No Ctrl, Alt or Cmd needed.
@@ -86,10 +86,13 @@ With the page (or the installed app, or the pop-out) focused, press a single key
 
 - Keys are ignored while you're typing in a field, such as the color picker, and when held down, so they never fire twice by accident.
 - Pressing the key of the status you're already on sends it to the light again. That's handy if another program changed the light in the meantime.
-- Each status button on the page shows its key. In the pop-out, hover over a button to see it.
+- Each status on the dial shows its key. In the pop-out, hover over a button to see it.
 
 ### Install as an app
-Click **Install app** on the page, or the install icon in the address bar. You get a status light app with its own window that works offline. Right-click its taskbar or dock icon to jump straight to **Do not disturb**, **Available**, **In a meeting** or **Away**.
+Open **Setup** and click **Install app**, or use the install icon in the address bar. You get a status light app with its own window that works offline. Right-click its taskbar or dock icon to jump straight to **Do not disturb**, **Available**, **In a meeting** or **Away**.
+
+### Today
+Below the dial is today's date and your day in 90-minute blocks. Each dot is five minutes, in the color of your status, and time runs down each column, so a column is half an hour. Rings are blinking statuses. It records changes made on the page, so it misses any made by the extension, the helper or a script. The history stays in your browser and is dropped when the day ends; **Clear today** removes it sooner.
 
 ### Pop-out controller
 Click **Pop out** to get a small window that stays on top of everything else, with all nine statuses one click away. It closes when you close the page or app. Needs Chrome or Edge 116+ on a computer.
@@ -108,7 +111,7 @@ There's a short form too: `iamwork.ing/dnd`, `iamwork.ing/brb` or `iamwork.ing/o
 3. Fill in:
    - Name: `iamwork.ing`
    - Shortcut: `status`
-   - URL: `https://iamwork.ing/?s=%s` (the page has a **Copy** button for this URL). If you host it yourself, use your own address with `?s=%s` on the end.
+   - URL: `https://iamwork.ing/?s=%s` (**Setup** has a **Copy** button for this URL). If you host it yourself, use your own address with `?s=%s` on the end.
 4. Click **Add**.
 
 If you've visited the page before, Chrome may already list it under **Inactive shortcuts**. Click **Activate** and change its shortcut to `status` instead.
@@ -139,10 +142,10 @@ Typing is forgiving: capitals, extra spaces, dashes and underscores don't matter
 The same links work for bookmarks, desktop shortcuts, or anything that can open a URL. They open a tab, so for fully hands-off changes, use the scripts.
 
 ### Claude outage alert
-Tick **Claude outages** to have the light flash red and blue while [Claude](https://status.claude.com) has a partial or major outage, then go back to your status. It checks every 5 minutes while the page is open.
+Open **Setup** and tick the box under **Claude outages** to have the light flash red and blue while [Claude](https://status.claude.com) has a partial or major outage, then go back to your status. It checks every 5 minutes while the page is open.
 
 ### Run or host it yourself
-- The app lives in [`docs/`](./docs): `index.html` (page and security policy), `app.js`, `core.js` (shared with the extension), `app.css`, `manifest.webmanifest`, `sw.js` (offline support), `opensearch.xml`, `404.html` and `404.js` (short links like `/dnd`) and `icons/`. No build step or dependencies.
+- The app lives in [`docs/`](./docs): `index.html` (page and security policy), `app.js`, `dial.js`, `colors.js`, `today.js`, `core.js` (shared with the extension), `app.css`, `pip.css` (the pop-out), `manifest.webmanifest`, `sw.js` (offline support), `opensearch.xml`, `404.html` and `404.js` (short links like `/dnd`) and `icons/`. No build step or dependencies.
 - Browsers only allow USB access on `https://` or `localhost`. To run it locally: `python -m http.server --directory docs`, then open http://localhost:8000.
 - Hosting (repo owner, once): Settings → Pages → Deploy from a branch → `main`, folder `/docs`. The custom domain comes from [`docs/CNAME`](./docs/CNAME) (`iamwork.ing`); once its DNS is set up and the certificate is issued, turn on **Enforce HTTPS**. GitHub then redirects `ck3r.github.io/iamworking` to `iamwork.ing`.
 - Self-hosting on your own domain: change `docs/CNAME` and the two addresses in `docs/opensearch.xml`. Short links like `/dnd` need a host that shows `404.html` for missing pages, with the app at the top of the domain.
@@ -318,8 +321,15 @@ The [Claude Code status light](./claude/README.md) already shows working, waitin
 - A native Stream Deck plugin, built on the [local helper](#local-helper): keys that show the current status, and one that shows what Claude Code is doing.
 - Global keyboard shortcuts in the browser extension.
 - The local helper as a single download that doesn't need Node.js, and an option to start it with the computer.
+### Scheduler and calendars
+- Plan statuses ahead on the day view: pick a block or drag across dots, then choose a status. Planned time shows faintly until it happens.
+- Focus cycles: fill a 90-minute block with Do not disturb, then a break, in one click.
+- Repeating plans, such as lunch at 12:00 on weekdays.
+- Join calendars (Google, Outlook, or any calendar's private `.ics` link): meetings fill in as In a meeting.
+- A clear rule for who wins: a status you set by hand stays until the next planned change.
+- The page has to be open to change the light. Running a plan with it closed needs the [local helper](#local-helper).
+- Calendar access needs sign-in and shows private details, so use only free/busy times where possible, and keep them in the browser.
 ### Automatic status
-- Calendar: blue during meetings.
 - Microphone or camera in use: red while on a call or recording.
 - Focus timer: red for a focus block, green for the break.
 - Developer signals: CI builds, deploys, on-call alerts.
@@ -335,7 +345,6 @@ Set your status once and send it everywhere: the light, Slack, Teams, GitHub, Zo
 - Lookup by email or username is opt-in, vague by default, and shown only to people you approve.
 - Calendar tools such as Reclaim and Clockwise already sync calendar events to Slack status; check where they stop before building.
 ### Future Status Options
-- Setting schedules
 - RGB cycle (party)
 - yellow
 - yellow pulsing
