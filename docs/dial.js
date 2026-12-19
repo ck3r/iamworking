@@ -31,6 +31,7 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
   ticks.append(ring);
 
   list.style.setProperty('--settle', `${SETTLE_MS}ms`);
+  let keys = [];            // each status's key, between its dot and its mark on the dial
   const option = s => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -39,9 +40,8 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
     const name = document.createElement('span');
     name.className = 'name';
     name.textContent = s.name;
-    const key = document.createElement('kbd');
-    key.textContent = s.key;
-    b.append(paintMark(document.createElement('span'), s.cmd), name, key);
+    b.append(paintMark(document.createElement('span'), s.cmd), name);
+    if (s.key) b.setAttribute('aria-keyshortcuts', s.key.toUpperCase());
     b.addEventListener('click', () => onPick(s));
     name.addEventListener('animationend', () => b.classList.remove('quick'));
     return b;
@@ -54,7 +54,13 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
     statuses = next;
     N = next.length;
     opts = next.map(option);
-    list.replaceChildren(...opts);
+    keys = next.map(s => {
+      const k = document.createElement('kbd');
+      k.textContent = s.key;
+      k.setAttribute('aria-hidden', 'true');
+      return k;
+    });
+    list.replaceChildren(...opts, ...keys);
     current = i;
     pos = target = rest = i < 0 ? mod(Math.round(target)) : i;   // already there, so nothing spins
     show(i);
@@ -73,8 +79,12 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
       const reach = R * 1.09 + dot * size + near * 14;
       b.style.transform = `translate(${X + reach * Math.cos(a) - dot * size}px, ${mid + reach * Math.sin(a)}px) translateY(-50%) scale(${size})`;
       // Only as many as fit around the light's edge show; the rest come around as it turns.
-      const shown = Math.max(0, Math.min(1, (Math.min(N, most) / 2 - Math.abs(off)) * 2.5));
-      b.style.opacity = shown;
+      // The highest and lowest fade, like the ends of the timeline.
+      const ends = Math.max(0, Math.min(1, (Math.abs(Math.sin(a)) - .86) / .12));
+      const shown = Math.max(0, Math.min(1, (Math.min(N, most) / 2 - Math.abs(off)) * 2.5)) * (1 - .55 * ends);
+      b.style.opacity = keys[i].style.opacity = shown;
+      const between = (R * .99 + reach - 6 * size) / 2;      // from the mark's end to the dot's edge
+      keys[i].style.transform = `translate(${X + between * Math.cos(a)}px, ${mid + between * Math.sin(a)}px) translate(-50%, -50%)`;
       b.style.pointerEvents = shown ? '' : 'none';
     });
     ring.setAttribute('transform', `rotate(${-pos * STEP})`);
@@ -134,13 +144,14 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
     const w = stage.clientWidth;
     if (!w) return;
     R = Math.max(w < 640 ? w * .3 : 120, Math.min(250, w * .27));
-    X = Math.max(20, Math.min(64, window.innerWidth * .05));   // centered on the page's left margin (see app.css)
+    // On the page's left margin (see app.css), or as far in as the time in the middle needs.
+    X = Math.round(Math.max(20, Math.min(64, window.innerWidth * .05), R * .2 + 12));
     // The current name is enlarged, and the longest one must still fit.
-    grow = w < 640 ? Math.max(.25, Math.min(.5, .28 + (w - 320) * .004)) : 1;
+    grow = w < 640 ? Math.max(.25, Math.min(.4, .25 + (w - 320) * .003)) : 1;
     most = w < 640 ? 7 : 9;
     dot = w < 640 ? 10 : 14;                 // from a name's left edge to the middle of its dot (.opt's padding + 6)
     const room = w - (X + R * 1.09 + 14) - 12;
-    stage.style.setProperty('--name', `${Math.round(room / (1 + grow) - (w < 640 ? 25 : 66))}px`);
+    stage.style.setProperty('--name', `${Math.round(room / (1 + grow) - (w < 640 ? 25 : 46))}px`);
     stage.style.setProperty('--r', `${R}px`);
     stage.style.setProperty('--x', `${X}px`);
     // Below the ticks there's always room for the buttons, which sit halfway down to the border.

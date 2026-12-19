@@ -16,9 +16,9 @@
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Do not disturb", "url": "./?s=dnd" },
-    { "name": "Available", "url": "./?s=available" },
-    { "name": "In a meeting", "url": "./?s=meeting" },
-    { "name": "Away", "url": "./?s=away" }
+    { "name": "Do not disturb", "url": "./?s=dnd", "icons": [{ "src": "icons/shortcut-dnd.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Available", "url": "./?s=available", "icons": [{ "src": "icons/shortcut-available.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "In a meeting", "url": "./?s=meeting", "icons": [{ "src": "icons/shortcut-meeting.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Away", "url": "./?s=away", "icons": [{ "src": "icons/shortcut-away.png", "sizes": "96x96", "type": "image/png" }] }
   ]
 }

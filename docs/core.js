@@ -128,6 +128,8 @@ export async function writeToPort(port, cmd, { onSent = () => {}, timeoutMs = 30
   if (!isValidCmd(cmd)) throw new Error('refusing to send an invalid command');
   if (!port) throw new Error('connect the light first');
   let lastErr;
+  // A jammed light can hang here too, and that mustn't hold up the other lights.
+  const close = () => withTimeout(port.close(), timeoutMs, 'closing the light');
   for (let i = 0; i < attempts; i++) {
     try {
       if (!port.writable) await withTimeout(port.open({ baudRate: 9600 }), timeoutMs, 'opening the light');
@@ -135,11 +137,15 @@ export async function writeToPort(port, cmd, { onSent = () => {}, timeoutMs = 30
       try { await withTimeout(w.write(new TextEncoder().encode(cmd + '\n')), timeoutMs, 'writing to the light'); }
       finally { w.releaseLock(); }
       onSent(cmd);
-      await port.close();
+      await close();
       return;
     } catch (e) {
       lastErr = e;
-      try { if (port.writable) await port.close(); } catch { /* already closed */ }
+      if (/timed out/.test(e.message)) {            // it's jammed: trying again would only take longer
+        if (port.writable) await close().catch(() => {});
+        break;
+      }
+      try { if (port.writable) await close(); } catch { /* already closed */ }
       await new Promise(r => setTimeout(r, 250));   // the port may be busy with another program
     }
   }

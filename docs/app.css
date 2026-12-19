@@ -47,7 +47,7 @@ html { scroll-padding-top: 56px; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 2ch; height: 44px; position: sticky; top: 0; z-index: 20; }
 header, .crumbs { font: var(--text-m) var(--sans); background: var(--ground); border-bottom: 1px solid transparent; }
 header.stuck { border-bottom-color: var(--line); }
-.crumbs { position: relative; flex: none; max-width: 60%; align-self: stretch; display: flex; align-items: center; border: 0; }
+.crumbs { position: relative; flex: 0 1 auto; min-width: 0; align-self: stretch; display: flex; align-items: center; border: 0; }
 .crumbs ol { display: flex; align-items: center; min-width: 0; margin: 0; padding: 0; list-style: none; white-space: nowrap; }
 .crumbs li { display: flex; align-items: center; min-width: 0; }
 .crumbs ol li:first-child { flex: none; }
@@ -55,8 +55,10 @@ header.stuck { border-bottom-color: var(--line); }
 .crumbs h1 { font: inherit; font-size: var(--text-l); font-weight: 600; }
 /* The logo is the light: a dot in its color, blinking in time with it. Unlit, it's a rim. */
 #lightBtn { display: flex; padding: 10px 1ch 10px 0; border: 0; background: none; }
-#dot { width: 13px; height: 13px; border-radius: 50%; transition: background-color .3s linear, box-shadow .3s linear; box-shadow: inset 0 0 0 1px var(--edge); }
-#dot.dark { background: var(--off); box-shadow: inset 0 0 0 2px var(--empty); }
+#dot { width: 13px; height: 13px; border-radius: 50%; background: var(--lit, var(--off)); transition: background-color .3s linear, box-shadow .3s linear; box-shadow: inset 0 0 0 1px var(--edge); }
+#dot.dark { box-shadow: inset 0 0 0 2px var(--empty); }
+#dot.ring { background: none; box-shadow: inset 0 0 0 3.5px var(--lit); }
+#dot.ring.dark { box-shadow: inset 0 0 0 3.5px var(--empty); }
 #lightBtn:hover #dot, #lightBtn[aria-expanded=true] #dot { outline: 1px dotted var(--soft-ink); outline-offset: 3px; }
 .crumb { display: inline-flex; align-items: center; gap: .7ch; min-width: 0; padding: 8px 0; border: 0; background: none; font-size: var(--text-l); font-weight: 600; }
 .crumb-name { overflow: hidden; text-overflow: ellipsis; text-decoration: underline dotted; text-underline-offset: 4px; }
@@ -70,15 +72,20 @@ header.stuck { border-bottom-color: var(--line); }
 .crumb-menu .rule { height: 0; margin: 6px 9px; border-top: 1px solid var(--line); }
 .crumb-menu .note { padding: 6px 9px 6px calc(9px + 12px + 1ch); color: var(--soft-ink); }
 .crumb-menu .peek { margin-left: auto; padding-left: 3ch; color: var(--soft-ink); }
-/* The row you're already on is greyed out: there's nothing to pick. */
+/* The light in use is highlighted. Clicking it turns it off or on, which it says when pointed at. */
+.crumb-menu [aria-current=true]:enabled { background: var(--line); font-weight: 600; }
+.crumb-menu .does, .crumb-menu button:is(:hover, :focus-visible):has(.does) .peek:not(.does) { display: none; }
+.crumb-menu button:is(:hover, :focus-visible) .does { display: inline; }
+/* The status you're already on is greyed out: there's nothing to pick. */
 .crumb-menu button:disabled { opacity: var(--dim); cursor: default; }
 .crumb-menu button:enabled:hover, .crumb-menu button:enabled:hover .peek { background: var(--ink); color: var(--ground); }
 .crumb-menu button:focus-visible { outline-offset: -3px; }
 h1 { font-size: var(--text-xl); font-weight: 600; }
-.lights { display: flex; align-items: center; gap: 2ch; min-width: 0; white-space: nowrap; }
+.lights { display: flex; flex: none; align-items: center; gap: 2ch; white-space: nowrap; }
 .lights .btn { padding: 8px 0; border: 0; color: var(--soft-ink); font-size: var(--text-m); text-transform: lowercase; }
 .lights #prefsBtn { margin-right: -2px; }   /* the ring, not its box, ends on the page's margin */
-#prefsBtn svg { display: block; width: 24px; height: 24px; }
+.icon svg { display: block; width: 24px; height: 24px; }
+#pipBtn[aria-pressed=true] { color: var(--ink); }
 .lights .btn:hover { color: var(--ink); text-decoration: underline dotted; text-underline-offset: 4px; }
 .btn { min-height: 40px; padding: 0 14px; background: none; border: 1px solid var(--line); border-radius: var(--round); }
 .btn:hover { border-color: var(--soft-ink); }
@@ -103,17 +110,22 @@ a { color: inherit; text-underline-offset: 4px; }
 #disc.filled::after { display: none; }
 /* The status color is a thick ring, so the time inside keeps one color on every status. */
 #disc::after { content: ''; position: absolute; inset: 7%; border-radius: 50%; background: var(--ground); box-shadow: 0 0 0 1px var(--edge); }
-/* The time starts on the light's vertical centerline, which is also the page's left margin, so it
-   lines up with the date below. text-box trims the font's empty space, to center the digits themselves. */
-#clock { position: absolute; left: 50%; top: 50%; translate: -.03em -50%; display: grid; row-gap: .24em; font-size: calc(var(--r, 230px) * .416); font-weight: 600; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; pointer-events: none; }
+/* The digits are centered in the light, with AM and PM beside them. text-box trims the font's empty
+   space, to center the digits themselves. */
+#clock { position: absolute; left: 50%; top: 50%; translate: calc(-50% + .015em) -50%; display: grid; row-gap: .24em; font-size: calc(var(--r, 230px) * .416); font-weight: 600; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; pointer-events: none; }
 #clock span { display: block; text-box: trim-both cap alphabetic; }
 #clockM { grid-row: 2; }
-#ampm { grid-area: 1 / 2 / 3; align-self: center; margin-left: .225em; }   /* halfway between the digits and the ring */
+#ampm { position: absolute; left: 100%; top: 50%; translate: 0 -50%; margin-left: .225em; }   /* halfway between the digits and the ring */
 #ampm span { font-size: max(var(--text-xs), .18em); letter-spacing: 0; color: var(--empty); }
 #ampm span + span { margin-top: .5em; }
 #ampm .lit { color: var(--ink); }
+/* While you plan a day, the dial picks what to paint with. The light itself doesn't change. */
+#brushIcon { position: absolute; inset: 36%; pointer-events: none; }
+#brushIcon svg { display: block; width: 100%; height: 100%; stroke-width: 1; }
+/* The highest and lowest marks fade, like the ends of the timeline. */
+#ticks { mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent); }
 .opt { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 14px; padding: 4px 8px; background: none; border: 0; white-space: nowrap; transform-origin: 0 50%; text-align: left; }
-.opt kbd { align-self: flex-start; margin: 6px 0 0 -9px; font: var(--text-xs)/1 var(--mono); color: var(--soft-ink); }   /* raised, like a footnote on the name */
+#dial kbd { position: absolute; left: 0; top: 0; font: var(--text-xs)/1 var(--mono); color: var(--soft-ink); pointer-events: none; }   /* between the mark and the dot */
 .opt .name { font-size: var(--text-xl); color: var(--soft-ink); max-width: var(--name, none); overflow: hidden; text-overflow: ellipsis; }
 .opt:hover .name, .opt.on .name { color: var(--ink); }
 .opt.on .name, .opt.fill .name { font-weight: 600; }
@@ -150,7 +162,23 @@ input[type=color] { width: 36px; height: 32px; padding: 3px; border: 1px solid v
 h2 { font-size: var(--text-l); font-weight: 600; }
 #date { position: absolute; left: var(--pad); top: 32px; z-index: 1; pointer-events: none; }
 #dayTitle { font-size: var(--text-xl); line-height: 1.2; }
-#nowBtn { margin-top: 10px; background: var(--ground); pointer-events: auto; }
+#date button { pointer-events: auto; }
+/* The weekday, with the pencil at its right, then the number, which opens a calendar. Under them, Now and
+   a step either way; Now keeps its width as it turns into Today, so the arrows stay put. */
+#date { --num: 100px; }
+.day-nav { display: flex; align-items: center; gap: 2px; margin-top: 10px; }
+#nowBtn { min-width: 58px; margin-right: 4px; background: var(--ground); }
+.day-step { display: grid; place-items: center; width: 28px; height: 32px; padding: 0; border: 0; border-radius: var(--round); background: none; color: var(--soft-ink); }
+.day-step svg { width: 8px; height: 12px; }
+.day-step:enabled:hover { color: var(--ink); }
+.day-step:disabled { opacity: var(--dim); cursor: default; }
+#pickDay { position: absolute; left: -4px; top: 34px; width: calc(var(--num) + 4px); height: 100px; padding: 0; border: 0; border-radius: var(--round); background: none; }
+#pickDay:hover { outline: 1px dotted var(--soft-ink); }
+#dayInput { position: absolute; left: 0; top: 130px; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+#paintBtn { position: absolute; left: calc(var(--num) + 8px); top: -2px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 50%; color: var(--soft-ink); background: var(--ground); }
+#paintBtn svg { width: 16px; height: 16px; stroke-width: 2.25; }   /* 1.5px at this size */
+#paintBtn:hover { color: var(--ink); border-color: var(--soft-ink); }
+#paintBtn[aria-pressed=true] { background: var(--ink); color: var(--ground); }
 #dayTitle span { display: block; }
 #dateDay { font-size: var(--text-display); line-height: .95; letter-spacing: -.03em; margin: 8px 0 10px; }
 #dateWeekday, #dateYear { color: var(--soft-ink); }
@@ -170,16 +198,21 @@ h2 { font-size: var(--text-l); font-weight: 600; }
 #scrollNow { position: absolute; top: 5px; width: 2px; height: 10px; border-radius: var(--pill); background: var(--ink); }
 .expanded #scroller { display: none; }
 #strip:focus-visible { outline-offset: -3px; }
-#blocks { display: flex; gap: 14px; width: max-content; padding-left: calc(var(--pad) + var(--tile)); padding-right: calc(100vw - var(--pad) - var(--tile) - var(--block)); }
+#blocks { display: flex; gap: 14px; width: max-content; padding-left: calc(var(--pad) + var(--tile)); padding-right: var(--pad); }
 .block { flex: none; width: var(--block); }
 .block p { font: var(--text-xs) var(--mono); color: var(--soft-ink); margin-bottom: 8px; white-space: nowrap; }
 .block div { display: grid; grid-template: repeat(6, auto) / repeat(3, 1fr); grid-auto-flow: column; gap: 3px; }
 .block .mark { width: 100%; height: auto; aspect-ratio: 1; --s: 28px; }
 .block .empty { transform: none; background: none; box-shadow: inset 0 0 0 1px var(--line); }
-.block .later { background: var(--off); box-shadow: none; }
+.block .later.empty { background: var(--off); box-shadow: none; }
 /* Past time is muted, so now stands out. Pointing at a dot brings its color back. */
 .block .past { filter: saturate(.55); opacity: var(--dim); }
 .block .past:hover { filter: none; opacity: 1; }
+/* Planned time is a smaller mark until it happens. */
+.block .planned { transform: scale(.62); }
+.painting #blocks { touch-action: none; user-select: none; }
+.painting .block .mark:not(.past) { cursor: crosshair; }
+.painting .block .later:hover { outline: 1px solid var(--soft-ink); }
 .block .now { outline: 2px solid var(--ink); outline-offset: 2px; position: relative; z-index: 1; }
 #tip { position: absolute; z-index: 2; padding: 5px 10px; background: var(--ink); color: var(--ground); border-radius: var(--round); font-size: var(--text-s); white-space: nowrap; pointer-events: none; }
 #tipTime { font: var(--text-s) var(--mono); margin-right: 6px; }
@@ -189,8 +222,12 @@ h2 { font-size: var(--text-l); font-weight: 600; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 #workdayBtn[aria-pressed=true] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
 .under, #totals { margin-inline: calc(var(--pad) + var(--tile)) var(--pad); }
-.under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin-top: 18px; min-height: 34px; }
-#read { font-size: var(--text-s); color: var(--soft-ink); }
+.under { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 18px; min-height: 34px; }
+#read, #paintTimes, #bufferTip { font-size: var(--text-s); color: var(--soft-ink); }
+#paintTimes, #bufferTip { align-items: center; }
+#paintTimes { width: 100%; }
+#eraser[aria-pressed=true] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.buttons .main { color: var(--ground); }
 #totals { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 18px; font-size: var(--text-m); }
 #totals li { display: flex; align-items: center; gap: 8px; }
 #totals b { font: var(--text-s) var(--mono); color: var(--soft-ink); }
@@ -207,6 +244,8 @@ h2 { font-size: var(--text-l); font-weight: 600; }
 
 footer { padding-block: 18px 32px; border-top: 1px solid var(--line); font-size: var(--text-s); color: var(--soft-ink); }
 footer p { max-width: 75ch; }
+.by { margin-top: 8px; }
+.links { display: flex; gap: 2ch; margin-bottom: 8px; }
 
 /* ---- setup and preferences ---- */
 dialog { width: min(720px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--line); border-radius: var(--round-l); background: var(--raised); color: var(--ink); }
@@ -223,7 +262,7 @@ dialog li { margin: 4px 0; }
 #prefs { width: min(480px, calc(100vw - 32px)); height: min(720px, calc(100dvh - 48px)); }   /* one height, so tabs don't make it jump */
 #prefs .bar { flex-wrap: wrap; padding-bottom: 0; }
 #prefs .note:last-child { margin-bottom: 0; }
-#tabs { display: flex; gap: 22px; width: 100%; margin-top: 8px; }
+#tabs { display: flex; gap: clamp(14px, 4vw, 22px); width: 100%; margin-top: 8px; }
 #tabs button { margin-bottom: -1px; padding: 8px 0 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--soft-ink); font-size: var(--text-m); }
 #tabs button:hover, #tabs [aria-selected=true] { color: var(--ink); }
 #tabs [aria-selected=true] { border-color: var(--ink); font-weight: 600; }
@@ -260,7 +299,11 @@ dialog .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 #order .key { width: 7.5em; flex: none; }
 .grip { flex: none; width: 24px; height: 28px; padding: 5px 6px; border: 0; background: radial-gradient(circle, var(--soft-ink) 1.2px, transparent 1.6px) center / 6px 6px content-box; cursor: grab; touch-action: none; }
 .held .grip { cursor: grabbing; }
-#editor { width: min(444px, calc(100vw - 32px)); }
+#editor, #shared { width: min(444px, calc(100vw - 32px)); }
+#sharedList { margin-bottom: 16px; list-style: none; }
+#sharedList li { display: flex; align-items: center; gap: 10px; }
+#sharedList b { margin-left: auto; font: var(--text-s) var(--mono); color: var(--soft-ink); }
+input[type=date] { height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--round); background: var(--ground); }
 .field { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 12px; margin-bottom: 16px; justify-items: start; }
 input[type=text] { width: 100%; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--round); background: var(--ground); cursor: text; }
 .slash { display: flex; align-items: center; gap: 6px; width: 100%; color: var(--soft-ink); }
@@ -280,22 +323,38 @@ code { font: var(--text-s) var(--mono); background: var(--ground); border: 1px s
 .cmds td { padding: 6px 12px 6px 0; border-top: 1px solid var(--line); vertical-align: top; }
 #log { margin: 0; max-height: 180px; overflow: auto; font: var(--text-xs)/1.5 var(--mono); color: var(--soft-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* a page to read, such as /agents */
+.page { max-width: 640px; margin-top: 32px; padding: 0 var(--pad) 48px; }
+.page h1, .home { font-weight: 600; }
+.page h2 { margin: 32px 0 8px; }
+.page p { margin: 0 0 12px; }
+.page ol, .page ul { margin: 0 0 12px; padding-left: 20px; }
+.page li { margin: 4px 0; }
+.page .crumbs li { margin: 0; }
+.page [id] { scroll-margin-top: 56px; }
+.page .links { margin-top: 32px; }
+.page pre { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--round); background: var(--raised); white-space: pre-wrap; overflow-wrap: anywhere; }
+.page pre code { padding: 0; border: 0; background: none; }
+.cmds th { padding: 0 12px 6px 0; font-weight: 400; text-align: left; color: var(--soft-ink); }
+.home { text-decoration: none; }
 /* plain pages: the "not found" page, and what shows when another site frames the app */
 .plain { max-width: 560px; margin: 60px auto; padding: 0 20px; }
 .plain h1 { margin-bottom: 8px; }
 
-/* On a narrow screen only the trail stays at the top, and the other buttons are a line below it. */
-@media (max-width: 720px) {
-  header { display: contents; }
-  header .crumbs { max-width: none; position: sticky; top: 0; z-index: 20; height: 44px; padding-inline: var(--pad); border-bottom: 1px solid transparent; }
-  header.stuck .crumbs { border-bottom-color: var(--line); }
-  #prefsBtn { margin-left: auto; }
-  header .lights { flex-wrap: wrap; gap: 0 2ch; padding-inline: var(--pad); font: var(--text-m) var(--sans); }
+/* On a phone the site's name makes room for the status: the dot, then the status, then the buttons. */
+@media (max-width: 480px) {
+  .crumbs h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #lightBtn { padding-right: .6ch; }
+}
+/* In an installed app with its title bar hidden, this bar takes its place, clear of the window's own buttons. */
+@media (display-mode: window-controls-overlay) {
+  header { padding-left: max(var(--pad), env(titlebar-area-x, 0px)); padding-right: max(var(--pad), calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px)); -webkit-app-region: drag; app-region: drag; }
+  header button, .crumb-menu { -webkit-app-region: no-drag; app-region: no-drag; }
 }
 @media (max-width: 640px) {
   .opt .name { font-size: var(--text-m); }
   .opt { gap: 9px; padding-inline: 4px; }
-  .opt kbd { display: none; }
+  #dial kbd { display: none; }
   #day { --tile: 146px; --block: 100px; }
   .under, #totals { margin-left: var(--pad); }
   .under { margin-top: 32px; }

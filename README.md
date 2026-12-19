@@ -36,6 +36,10 @@ The web app adds busy (solid red), yellow, party, police, off and any custom col
 
 Prefer a toolbar button? The [browser extension](#browser-extension) does what the web app does without keeping a tab open.
 
+Every way to set it, with setup steps: [iamwork.ing/delivery](https://iamwork.ing/delivery/).
+
+Working with an AI agent? [Give it a light](https://iamwork.ing/agents/) that shows when it's waiting for you.
+
 Have a Stream Deck, or want hotkeys? The [local helper](#local-helper) sets the light from any button, key or program.
 
 The light keeps showing the last status even after the page or script closes, until it's unplugged.
@@ -63,11 +67,11 @@ No frameworks, no build step and no dependencies: plain JavaScript, HTML and CSS
 
 The page remembers the light and your last status. Next time, just open it: it reconnects on its own and puts your last status back on the light. If you set a status before the light is connected, the page keeps it and sends it as soon as you connect.
 
-**More than one light?** Allow each one once with **connect light**, then **add light** in the menu under the dot. After that the menu under the dot at the top lists them, and one click switches between them. Each light keeps its own status, shown beside it in the menu: switching to a light brings its status back, and the other one keeps showing what it had. A newly added light takes your current status. Lights of the same model look identical to the browser, so they start out as Light 1 and Light 2. Under **Preferences** → **Lights** you can name them, switch between them, add and remove them, and click **Find** to blink one white for a few seconds. Two lights, names included, may trade places after you restart the browser or replug one; **Find** shows which is which.
+**More than one light?** Allow each one once with **connect light**, then **Add light** under **manage** in the menu under the dot. After that the menu under the dot at the top lists them, and one click switches between them. Each light keeps its own status, shown beside it in the menu: switching to a light brings its status back, and the other one keeps showing what it had. A newly added light takes your current status. Lights of the same model look identical to the browser, so they start out as Light 1 and Light 2. Under **Preferences** → **Lights** you can name them, switch between them, add and remove them, and click **Find** to blink one white for a few seconds. Two lights, names included, may trade places after you restart the browser or replug one; **Find** shows which is which.
 
 If the light doesn't respond, unplug it and plug it back in, then choose your status again. If it still isn't connected, pick it in the menu under the dot. Only one program can talk to the light at a time, so close any serial terminal that has it open.
 
-The tab's icon and title follow the light, blinking included, so you can see your status from the tab strip. Fast flashing, as in Police and Party, is slowed down on the page because it fills a large area; the light itself keeps its speed. With "reduce motion" turned on in your system settings, the on-screen previews hold still; the light itself still blinks.
+The tab's icon follows the light, blinking included, and its title scrolls slowly between your status and the site's name, so you can see your status from the tab strip. Fast flashing, as in Police and Party, is slowed down on the page because it fills a large area; the light itself keeps its speed. With "reduce motion" turned on in your system settings, the on-screen previews hold still; the light itself still blinks.
 
 ### Keyboard shortcuts
 With the page (or the installed app, or the pop-out) focused, press a single key. No Ctrl, Alt or Cmd needed. These are the keys to start with; change them in **Preferences**.
@@ -86,10 +90,10 @@ With the page (or the installed app, or the pop-out) focused, press a single key
 
 - Keys are ignored while you're typing in a field, such as the color picker, and when held down, so they never fire twice by accident.
 - Pressing the key of the status you're already on sends it to the light again. That's handy if another program changed the light in the meantime.
-- Each status on the dial shows its key. In the pop-out, hover over a button to see it.
+- Each status on the dial shows its key, beside its mark. In the pop-out, hover over a button to see it.
 
 ### Install as an app
-Open **Setup** and click **Install app**, or use the install icon in the address bar. You get a status light app with its own window that works offline. Right-click its taskbar or dock icon to jump straight to **Do not disturb**, **Available**, **In a meeting** or **Away**.
+Open **Preferences → Setup** and click **Install app**, or use the install icon in the address bar. You get a status light app with its own window that works offline. Right-click its taskbar or dock icon to jump straight to **Do not disturb**, **Available**, **In a meeting** or **Away**.
 
 ### Your own statuses
 Click the **+** under the dial, or **new status** at the end of the status menu, and give it a name, a color (solid or blinking) and a key. It joins the dial, the menu and the pop-out. Add a command too and it works as a short link: a status named Recording a video with the command `onair` opens with `iamwork.ing/onair`. The name works as well: `iamwork.ing/recording-a-video`. In **Preferences** (the person icon at the top right) you can edit or delete it, drag every status into your order, and choose a number or letter key for each, built-in ones included.
@@ -97,13 +101,30 @@ Click the **+** under the dial, or **new status** at the end of the status menu,
 They're saved in this browser only. The extension and the local helper have the built-in statuses and don't know yours.
 
 ### The bar
-The top of the page reads as an address, `iamwork.ing / dnd`, with your current status as its last part. Click it to change the status; the words in its menu are the same ones the short links use. The dot before it is your light: it shows the same color, in time with the light itself, and opens a menu to connect or add a light, switch between lights, and turn the light off and back on. The tab icon, the dial and the pop-out keep the same time; in a background tab the icon holds still.
+The top of the page reads as an address, `iamwork.ing / dnd`, with your current status as its last part. Click it to change the status; the words in its menu are the same ones the short links use. The dot before it is your light: it shows the same color, in time with the light itself, with a ring when it's blinking. It opens a menu of your lights: click another one to switch to it, or the highlighted one to turn it off and back on. **manage** goes to **Preferences → Lights**, to add, rename or remove them. The tab icon, the dial and the pop-out keep the same time; in a background tab the icon holds still. If your computer is set to reduce motion, nothing on the page blinks, and the ring still shows that the light does.
+
+A word after `#` opens one part of the page: `iamwork.ing/#preferences`, `#appearance`, `#clock`, `#workday`, `#statuses`, `#lights`, `#setup`, `#shortcuts`, `#install`, `#outages`, `#activity`, `#colors`, `#new-status` or `#plan`.
 
 ### Today
-Below the dial is today's date and your day in 90-minute blocks. Each dot is five minutes, in the color of your status, and time runs down each column, so a column is half an hour. The current block stays beside the date; scroll to see earlier or later, or click **Expand** to see every block. The timeline shows your workday, 7:30 to 5:30 unless you change it in **Preferences**; the **Workday** button switches between that and all 24 hours. **Preferences** also hides the clock in the dial, which then fills with your color (blinking statuses stay a ring), and sets the time zone for the clock, date, timeline and workday. Rings are blinking statuses. It records changes made on the page, so it misses any made by the extension, the helper or a script. The history stays in your browser and is dropped when the day ends; **Clear today** removes it sooner. The wheel under the date shows how the day divides between the statuses you used; point at a slice for its time and share.
+Below the dial is today's date and your day in 90-minute blocks. Click the number for a calendar, or the arrows beside **Now** to look ahead; see [Plan a day](#plan-a-day). Each dot is five minutes, in the color of your status, and time runs down each column, so a column is half an hour. If the day doesn't fit, scroll to see earlier or later, or click **Expand** to see every block. The timeline shows your workday, 7:30 to 5:30 unless you change it in **Preferences**; the **Workday** button switches between that and all 24 hours. **Preferences** also hides the clock in the dial, which then fills with your color (blinking statuses stay a ring), and sets the time zone for the clock, date, timeline and workday. Rings are blinking statuses. It records changes made on the page, so it misses any made by the extension, the helper or a script. The history stays in your browser and is dropped when the day ends; **Clear today** removes it sooner. The wheel under the date shows how the day divides between the statuses you used; point at a slice for its time and share.
+
+### Plan a day
+Click the pencil above the date. The dial, its keys and the color pane now pick what to paint with, and the light itself doesn't change until you're done.
+- **Drag** across the dots, over as much of the day as you like. Click for five minutes, or hold `Shift` and click to paint from the last dot to that one.
+- **Erase** turns the pencil into an eraser. **Undo** or `Ctrl+Z` takes back the last change. **From … to** paints by time, without dragging.
+- After you paint a meeting, the page offers 10 busy minutes before it, after it, or both, so you have time to switch. It fills only free time.
+- **Done** or `Esc` finishes. Planned time shows as smaller dots until it happens.
+
+The light follows today's plan while the page is open. Each planned stretch starts once, so a status you set by hand stays until the next planned change. When a stretch ends with nothing after it, the light goes back to what it showed before.
+
+**Focus** plans three rounds from now: 25 minutes of Do not disturb and 5 of Available. A round is one column of the timeline, and all three are one block. Click **Stop focus** to end it early.
+
+In the last 15 minutes of your workday a line at the top offers to plan the next one. Turn that off in **Preferences**.
+
+**What's kept:** plans stay in this browser until their day is over, up to 60 days ahead. Days gone by aren't kept at all. **Copy link** puts a day in a link, such as `iamwork.ing/#plan=2026-12-21~0900-1030.dnd~1100-1130.meeting`. Opening one shows the plan first and lets you pick the day, so the same link can be your usual day. Browsers don't send the part after `#` to any server, but anyone who has the link can read it, names of your own statuses included.
 
 ### Pop-out controller
-Click **Pop out** to get a small window that stays on top of everything else, with all nine statuses one click away. It closes when you close the page or app. Needs Chrome or Edge 116+ on a computer.
+Click the pop-out icon at the top right to get a small window that stays on top of everything else, with all nine statuses one click away. It closes when you close the page or app. Needs Chrome or Edge 116+ on a computer.
 
 ### From the address bar or a link
 Any link to the page with `?s=` sets the light, for example `https://iamwork.ing/?s=dnd`. The page sets the status, then tidies the address back to plain `iamwork.ing/` so a reload doesn't repeat it.
@@ -119,7 +140,7 @@ There's a short form too: `iamwork.ing/dnd`, `iamwork.ing/brb` or `iamwork.ing/o
 3. Fill in:
    - Name: `iamwork.ing`
    - Shortcut: `status`
-   - URL: `https://iamwork.ing/?s=%s` (**Setup** has a **Copy** button for this URL). If you host it yourself, use your own address with `?s=%s` on the end.
+   - URL: `https://iamwork.ing/?s=%s` (**Preferences → Setup** has a **Copy** button for this URL). If you host it yourself, use your own address with `?s=%s` on the end.
 4. Click **Add**.
 
 If you've visited the page before, Chrome may already list it under **Inactive shortcuts**. Click **Activate** and change its shortcut to `status` instead.
@@ -150,7 +171,7 @@ Typing is forgiving: capitals, extra spaces, dashes and underscores don't matter
 The same links work for bookmarks, desktop shortcuts, or anything that can open a URL. They open a tab, so for fully hands-off changes, use the scripts.
 
 ### Claude outage alert
-Open **Setup** and tick the box under **Claude outages** to have the light flash red and blue while [Claude](https://status.claude.com) has a partial or major outage, then go back to your status. It checks every 5 minutes while the page is open.
+Open **Preferences → Setup** and tick the box under **Claude outages** to have the light flash red and blue while [Claude](https://status.claude.com) has a partial or major outage, then go back to your status. It checks every 5 minutes while the page is open.
 
 ### Run or host it yourself
 - The app lives in [`docs/`](./docs): `index.html` (page and security policy), `app.js`, `dial.js`, `colors.js`, `today.js`, `wheel.js`, `pulse.js`, `statuses.js`, `theme.js` (light or dark), `title.js` (the tab's title), `core.js` (shared with the extension), `app.css`, `pip.css` (the pop-out), `manifest.webmanifest`, `sw.js` (offline support), `opensearch.xml`, `404.html` and `404.js` (short links like `/dnd`) and `icons/`. No build step or dependencies.
@@ -312,7 +333,7 @@ The web app already covers several of these for manual use: it finds the port au
 - Default open files with terminal (consider other filetypes)
 - Refactor into a light MacOS app
 ### Slack Integration
-Change status light depending on your slack status
+Change status light depending on your slack status. See [Status sync](#status-sync): following an app you already use comes first.
 ### Multiple lights
 Everything drives one light at a time today. Supporting several would mean:
 - Web app: send each status to all lights, or a different one to each. Switching between them already works.
@@ -323,23 +344,36 @@ Everything drives one light at a time today. Supporting several would mean:
 The [Claude Code status light](./claude/README.md) already shows working, waiting for you, idle and outages. Next:
 - Any agent, not just Claude Code: add agent states such as `iamworking set waiting` to the [local helper](#local-helper), which any tool can already call.
 - An MCP server so agents can set the light themselves.
+- On the [agents page](https://iamwork.ing/agents/), steps for more agents, and what yours is doing now.
 - Several agents at once: one light, or one LED on a multi-LED board, per agent session. Builds on [Multiple lights](#multiple-lights).
 - A short flash when a long job finishes: green for success, red for an error.
+### Integrations page
+`/integrations`, one place to turn each one on or off and see what it may read, once there's more than the Claude outage alert. The link is already set aside, so no custom status can take it.
+### App notifications
+Blink when an app you picked needs you, such as a message from your manager, and press a hotkey to go to that app.
+- A web page can't see other apps' notifications, so this belongs in the [local helper](#local-helper). Windows can let a program read the notification center, after the user allows it. Check what macOS and Linux allow.
+- Simplest first step: apps that can already call a web address or run a command on a new message can use the helper today.
+- It should read only which app it was, never the message.
+### Weather and daylight
+A setting where the light follows the sky instead of your status, with data from [wxr.fm](https://wxr.fm) if it offers a feed.
+- Sunrise, sunset, golden hour, blue hour and the moon can be worked out on the computer from a rough location, with no network. Start there.
+- Rain, cloud, lightning nearby and brightness outside need a live source, so the page would have to ask for one more address and say so.
+- Decide who wins: daylight as the color while you're Available, and any other status over it.
+### Set it from your phone
+- On the same Wi-Fi: the [local helper](#local-helper) shows a code to scan, and the phone opens a small page served by the computer itself. No account, and nothing leaves the network. It's off by default, because today only the computer itself can reach the helper.
+- From anywhere: needs a server in between, which would see each change. Only as part of [Status sync](#status-sync), if at all.
 ### Stream Deck and hotkeys
 - A native Stream Deck plugin, built on the [local helper](#local-helper): keys that show the current status, and one that shows what Claude Code is doing.
 - Global keyboard shortcuts in the browser extension.
 - The local helper as a single download that doesn't need Node.js, and an option to start it with the computer.
 ### Scheduler and calendars
-- Plan statuses ahead on the day view: pick a block or drag across dots, then choose a status. Planned time shows faintly until it happens.
-- Focus cycles: fill a 90-minute block with Do not disturb, then a break, in one click.
+[Planning a day](#plan-a-day) and focus rounds work today. Next:
 - Repeating plans, such as lunch at 12:00 on weekdays.
 - Join calendars (Google, Outlook, or any calendar's private `.ics` link): meetings fill in as In a meeting.
-- A clear rule for who wins: a status you set by hand stays until the next planned change.
 - The page has to be open to change the light. Running a plan with it closed needs the [local helper](#local-helper).
 - Calendar access needs sign-in and shows private details, so use only free/busy times where possible, and keep them in the browser.
 ### Automatic status
 - Microphone or camera in use: red while on a call or recording.
-- Focus timer: red for a focus block, green for the break.
 - Developer signals: CI builds, deploys, on-call alerts.
 ### Online status page
 - A public page, such as `iamwork.ing/yourname`, that shows the same status as your light.
@@ -347,11 +381,17 @@ The [Claude Code status light](./claude/README.md) already shows working, waitin
 - Privacy first: opt-in only, and vague statuses ("busy", not "at the dentist"), since a public status shows when you're home, away or on holiday.
 ### Status sync
 Set your status once and send it everywhere: the light, Slack, Teams, GitHub, Zoom and the online status page. Like Gravatar for profile pictures, other apps could look up your status.
-- Start with one destination, Slack, to test demand. Then add others where their APIs allow setting a user's status; check each one first.
+- Follow first, send later: read the status you already set in Slack, Teams or a calendar and show it on the light. It needs only read access, and there's no question of which change wins.
+- A `/status` command in Slack is the next step up. It needs a server to receive it.
+- For sending, start with one destination, Slack, to test demand. Then add others where their APIs allow setting a user's status; check each one first.
 - Needs a server that stores people's sign-in tokens for each service, unlike today where nothing leaves your computer. Treat that as a security responsibility.
 - Two-way sync needs a clear rule for which change wins, so updates don't loop.
 - Lookup by email or username is opt-in, vague by default, and shown only to people you approve.
 - Calendar tools such as Reclaim and Clockwise already sync calendar events to Slack status; check where they stop before building.
+### Morse code easter egg
+Type a message and the light blinks it. [dot-da.sh](https://dot-da.sh) makes the Morse and links here with it; this page owns the light, so nothing else needs access to it.
+- A blink command holds up to 16 steps, and the light fades for about 0.3 seconds on each, so a message has to be sent in pieces and slowly: roughly 2 or 3 words a minute.
+- Share only the small letter-to-Morse table, not a whole library.
 ### Future Status Options
 - RGB cycle (party)
 - yellow

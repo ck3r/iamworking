@@ -3,6 +3,7 @@
 Usage:
   python tools/make-icons.py docs/icons                  # web app icons (192, 512, maskable 512)
   python tools/make-icons.py extension/icons 16,32,48,128  # extension icons
+  python tools/make-icons.py docs/icons shortcuts        # the installed app's right-click menu
 """
 import math, struct, sys, zlib, os
 
@@ -59,7 +60,26 @@ def draw(size, maskable):
                 px[i:i + 4] = bytes([round(acc[0] / cov), round(acc[1] / cov), round(acc[2] / cov), round(a)])
     return px
 
+# The same flat marks as on the page (docs/colors.js): a dot is solid, a ring blinks.
+SHORTCUTS = {'dnd': ('f0443a', True), 'available': ('2fc862', False), 'meeting': ('2f9bff', False), 'away': ('a868f5', False)}
+
+def mark(size, color, ring):
+    rgb = bytes.fromhex(color)
+    px = bytearray()
+    c, outer, ss = size / 2, size * .42, 4
+    inner = outer * .5 if ring else -1
+    for y in range(size):
+        for x in range(size):
+            hits = sum(inner <= math.hypot(x + (i + .5) / ss - c, y + (j + .5) / ss - c) <= outer for i in range(ss) for j in range(ss))
+            px += rgb + bytes([round(255 * hits / ss ** 2)]) if hits else bytes(4)
+    return px
+
 out = sys.argv[1]
+if sys.argv[2:] == ['shortcuts']:
+    for name, (color, ring) in SHORTCUTS.items():
+        png(os.path.join(out, f'shortcut-{name}.png'), 96, 96, mark(96, color, ring))
+        print('wrote', f'shortcut-{name}.png')
+    sys.exit()
 sizes = [int(s) for s in sys.argv[2].split(",")] if len(sys.argv) > 2 else None
 os.makedirs(out, exist_ok=True)
 jobs = [(f'icon-{s}.png', s, False) for s in sizes] if sizes else [('icon-192.png', 192, False), ('icon-512.png', 512, False), ('icon-maskable-512.png', 512, True)]

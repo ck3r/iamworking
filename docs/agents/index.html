@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Give your agent a light · iamwork.ing</title>
+<meta name="description" content="See from across the room when your AI agent is working, done or waiting for you. One command sets a small USB light, so any agent that runs commands can use it.">
+<link rel="canonical" href="https://iamwork.ing/agents/">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="Plain text for AI agents">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="iamwork.ing">
+<meta property="og:url" content="https://iamwork.ing/agents/">
+<meta property="og:title" content="Give your agent a light">
+<meta property="og:description" content="See from across the room when your AI agent is working, done or waiting for you. One command sets a small USB light.">
+<meta property="og:image" content="https://iamwork.ing/media/share-agents.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A dial with a blinking yellow light, set to Waiting for you. Around it: Working, Done and Stuck.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#e6e9eb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15181b" media="(prefers-color-scheme: dark)">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <nav class="crumbs" aria-label="Site">
+    <ol>
+      <li><a class="home" href="/">iamwork.ing</a></li>
+      <li aria-current="page">agents</li>
+    </ol>
+  </nav>
+</header>
+<main class="plain page">
+  <h1>Give your agent a light</h1>
+  <p>Your agent stops to ask a question, and you find out twenty minutes later. A small USB light on your desk shows when it's working, when it's done, and when it's waiting for you, so you can look away from the screen.</p>
+
+  <h2>What each color means</h2>
+  <table class="cmds">
+    <tr><th scope="col">Light</th><th scope="col">Meaning</th><th scope="col">Command</th></tr>
+    <tr><td>Blue</td><td>Working</td><td><code>iamworking blue</code></td></tr>
+    <tr><td>Blinking yellow</td><td>Waiting for you</td><td><code>iamworking yellow</code></td></tr>
+    <tr><td>Green</td><td>Done</td><td><code>iamworking available</code></td></tr>
+    <tr><td>Red</td><td>Stuck, or something failed</td><td><code>iamworking red</code></td></tr>
+    <tr><td>Off</td><td>Nothing running</td><td><code>iamworking off</code></td></tr>
+  </table>
+  <p class="note">Only a suggestion. Any color name or hex code works. The light keeps its color until something changes it.</p>
+
+  <h2>Set it up</h2>
+  <p>You need a <a href="https://github.com/ck3r/iamworking#iamworking">fit-statUSB light</a>, <a href="https://nodejs.org">Node.js</a> 22 or later, and git. The helper has no other dependencies and never connects to the internet.</p>
+  <pre><code>git clone https://github.com/ck3r/iamworking
+cd iamworking
+npm install -g ./helper
+iamworking available</code></pre>
+  <p>The light should turn green. Keep the folder: the command runs from it.</p>
+
+  <h2>Tell your agent</h2>
+  <p>Paste this into the instructions your agent reads, such as <code>CLAUDE.md</code> or <code>AGENTS.md</code>:</p>
+  <pre><code>I have a status light. Keep it up to date with the `iamworking` command:
+- `iamworking blue` when you start a task
+- `iamworking yellow` when you need my answer or approval
+- `iamworking available` when you finish
+- `iamworking red` if you are stuck or something failed
+If the command fails, carry on without it.</code></pre>
+  <p>An agent can forget an instruction. If yours has hooks, run the same commands from those instead. For Claude Code there's <a href="https://github.com/ck3r/iamworking/tree/main/claude">a ready-made set</a>, which also shows outages and your usage limit.</p>
+
+  <h2>Without the helper</h2>
+  <p>A link such as <code>https://iamwork.ing/?s=busy</code> sets the light too, but only in the Chrome or Edge window where you connected it. An agent working in that browser can use it; one in the cloud can't reach your light.</p>
+
+  <h2>For agents reading this</h2>
+  <p>The same instructions are in plain text at <a href="/llms.txt">/llms.txt</a>. Set the light only for someone who has one and asked for it.</p>
+
+  <p class="links"><a href="/">Open the light</a> <a href="/?demo">Try the demo</a> <a href="https://github.com/ck3r/iamworking">Code</a></p>
+  <p class="note">Made by <a href="https://ck3r.dev">ck3r</a>.</p>
+</main>
+</body>
+</html>

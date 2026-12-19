@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ways to set your light · iamwork.ing</title>
+<meta name="description" content="Every way to set your status light: a web page, an app, a small window on top, the address bar, a toolbar button, a hotkey, a command or a plan.">
+<link rel="canonical" href="https://iamwork.ing/delivery/">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="Plain text for AI agents">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="iamwork.ing">
+<meta property="og:url" content="https://iamwork.ing/delivery/">
+<meta property="og:title" content="Ways to set your light">
+<meta property="og:description" content="A web page, an app, the address bar, a toolbar button, a hotkey, a command or a plan. Pick what fits how you work.">
+<meta property="og:image" content="https://iamwork.ing/media/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A dial with a big green light, set to Available. Around it: Do not disturb, Busy, In a meeting and Away.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#e6e9eb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15181b" media="(prefers-color-scheme: dark)">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <nav class="crumbs" aria-label="Site">
+    <ol>
+      <li><a class="home" href="/">iamwork.ing</a></li>
+      <li aria-current="page">delivery</li>
+    </ol>
+  </nav>
+</header>
+<main class="plain page">
+  <h1>Ways to set your light</h1>
+  <p>One light, and as many ways to change it as you like. They can share it: each one uses the light only for a moment, and the last change wins.</p>
+
+  <h2>Which one fits</h2>
+  <table class="cmds">
+    <tr><th scope="col">You want to</th><th scope="col">Use</th><th scope="col">Setup</th></tr>
+    <tr><td>Click a status</td><td><a href="#page">The web page</a></td><td>Connect the light once</td></tr>
+    <tr><td>Keep it in its own window</td><td><a href="#app">The app</a></td><td>One click</td></tr>
+    <tr><td>Keep it on top of everything</td><td><a href="#popout">The pop-out</a></td><td>None</td></tr>
+    <tr><td>Type it from any tab</td><td><a href="#address">The address bar</a></td><td>A minute, once</td></tr>
+    <tr><td>Have it change by itself</td><td><a href="#plan">A planned day</a></td><td>None</td></tr>
+    <tr><td>Use a toolbar button</td><td><a href="#extension">The extension</a></td><td>Download and load it</td></tr>
+    <tr><td>Press a hotkey or Stream Deck button</td><td><a href="#helper">The helper</a></td><td>Needs Node.js</td></tr>
+    <tr><td>Let a program or AI agent do it</td><td><a href="#helper">The helper</a></td><td>Needs Node.js</td></tr>
+  </table>
+
+  <h2>What you need</h2>
+  <p>A <a href="https://github.com/ck3r/iamworking#iamworking">fit-statUSB light</a>, plugged into a computer. The page, the app and the extension need Chrome, Edge or Brave on Windows, macOS, Linux or ChromeOS, because other browsers can't talk to USB lights. No light yet? <a href="/?demo">Try the demo</a>.</p>
+
+  <h2 id="page">The web page</h2>
+  <ol>
+    <li>Plug in the light and open <a href="/">iamwork.ing</a>.</li>
+    <li>Click <b>Connect light</b>, pick the fit-statUSB and click <b>Connect</b>. The browser remembers it.</li>
+    <li>Click a status, turn the dial, or press a status's key. Each key is shown beside the dial.</li>
+  </ol>
+  <p>The light keeps its color after you close the page, until it's unplugged.</p>
+
+  <h2 id="app">The app</h2>
+  <p>Open <a href="/#install">Preferences → Setup</a> and click <b>Install app</b>, or use the install icon in the address bar. You get a window of its own that also works offline. Right-click its icon for Do not disturb, Available, In a meeting and Away.</p>
+
+  <h2 id="popout">The pop-out</h2>
+  <p>The icon at the top right of the page opens a small window that stays on top of your other windows, with every status one click away. It closes with the page.</p>
+
+  <h2 id="address">The address bar</h2>
+  <p>Every status is a link: <code>iamwork.ing/dnd</code>, <code>iamwork.ing/meeting</code>, <code>iamwork.ing/brb</code>. Bookmark them, or put them on your desktop.</p>
+  <p>To type just <code>status dnd</code> from any tab, add this page as a site search in your browser. <a href="/#shortcuts">Preferences → Setup</a> has the steps and the address to copy.</p>
+
+  <h2 id="plan">A planned day</h2>
+  <p>Click the pencil above the date, pick a status on the dial and drag across the timeline. The light follows the plan while the page is open. A status you set by hand stays until the next planned change.</p>
+  <p><b>Copy link</b> puts the whole day in a link, to reuse as your usual day or to share. The plan is in the part after <code>#</code>, which browsers don't send to any server. Anyone who has the link can read it.</p>
+
+  <h2 id="extension">The browser extension</h2>
+  <p>The same statuses in your toolbar, without a tab open. It isn't in the Chrome Web Store, so you load it yourself:</p>
+  <ol>
+    <li>Download the latest zip from <a href="https://github.com/ck3r/iamworking/releases?q=extension&amp;expanded=true">Releases</a> and unzip it somewhere it can stay.</li>
+    <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>) and turn on <b>Developer mode</b>.</li>
+    <li>Click <b>Load unpacked</b> and pick the folder. Then pin it, click it and choose <b>Connect light</b>.</li>
+  </ol>
+
+  <h2 id="helper">The helper: hotkeys, Stream Deck, scripts and agents</h2>
+  <p>A small command that sets the light without a browser. It needs <a href="https://nodejs.org">Node.js</a> 22 or later and git, and never connects to the internet.</p>
+  <pre><code>git clone https://github.com/ck3r/iamworking
+cd iamworking
+npm install -g ./helper
+iamworking available</code></pre>
+  <p>The light should turn green. Keep the folder: the command runs from it. From here:</p>
+  <ul>
+    <li><b>Hotkeys:</b> an <a href="https://github.com/ck3r/iamworking/blob/main/helper/README.md#autohotkey-windows">AutoHotkey file</a> for Windows sets the light with Ctrl+Alt and a number.</li>
+    <li><b>Stream Deck:</b> <a href="https://github.com/ck3r/iamworking/blob/main/helper/README.md#stream-deck">a button for each status</a>, with no window popping up.</li>
+    <li><b>AI agents:</b> <a href="/agents/">Give your agent a light</a> that shows when it's waiting for you.</li>
+    <li><b>Anything else:</b> whatever can run a command can set the light.</li>
+  </ul>
+
+  <h2>If the light doesn't respond</h2>
+  <p>Unplug it for 5 seconds, plug it back in, and choose your status again. Only one program can use the light at a time, so close any serial terminal that has it open. On a work computer, your IT team may have turned off USB access for websites.</p>
+
+  <p class="links"><a href="/">Open the light</a> <a href="/?demo">Try the demo</a> <a href="https://github.com/ck3r/iamworking">Code</a></p>
+  <p class="note">Made by <a href="https://ck3r.dev">ck3r</a>.</p>
+</main>
+</body>
+</html>

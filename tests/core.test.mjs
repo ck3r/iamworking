@@ -233,6 +233,14 @@ describe('writeToPort', () => {
   });
 });
 
+test('a jammed light that never finishes writing or closing gives up once, with an error', async () => {
+  let opens = 0;
+  const never = new Promise(() => {});
+  const port = { writable: null, async open() { opens++; this.writable = { getWriter: () => ({ write: () => never, releaseLock() {} }) }; }, close: () => never };
+  await assert.rejects(writeToPort(port, '#FF0000', { timeoutMs: 20 }), /timed out/);
+  assert.equal(opens, 1);
+});
+
 describe('fetchClaudeStatus', () => {
   const realFetch = globalThis.fetch;
   let calls;

@@ -1,24 +1,42 @@
-// Tests for the animated tab title (docs/title.js).
+// Tests for the scrolling tab title (docs/title.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { titleSteps, fullTitle } from '../docs/title.js';
+import { titleText, nextState, fullTitle } from '../docs/title.js';
 
-const texts = (from, to) => titleSteps(from, to, () => 0).map(s => s.text);
+const start = { front: 'status', out: null };
+// Everything shown from one rest to the one after next. `change` is { step, name } for a new status.
+function round(name, change) {
+  const seen = [];
+  let s = start, rests = 0;
+  for (let i = 0; rests < 3; i++) {
+    if (change && i === change.step) name = change.name;
+    seen.push((s.out ? '' : '|') + titleText(s, name));
+    if (!s.out) rests++;
+    s = nextState(s, name);
+  }
+  return seen;
+}
 
-test('the old name folds away, the new one unfurls, and it rests on the plain title', () => {
-  assert.deepEqual(texts('Off', 'Busy'), [
-    '▐ff · iamwork.ing', '▐f · iamwork.ing', '▐iamwork.ing',
-    '▐y · iamwork.ing', '▐sy · iamwork.ing', '▐usy · iamwork.ing', '▐Busy · iamwork.ing', 'Busy · iamwork.ing',
-  ]);
+test('it rests on the whole title, scrolls the status off with its dot, rests on the site, and comes around', () => {
+  const seen = round('Off');
+  assert.deepEqual(seen.slice(0, 5), ['|Off · iamwork.ing', 'ff · iamwork.ing · Off', 'f · iamwork.ing · Off', '· iamwork.ing · Off', '|iamwork.ing · Off']);
+  assert.deepEqual(seen.slice(5, 7), ['amwork.ing · Off · iamwork.ing', 'mwork.ing · Off · iamwork.ing']);
+  assert.equal(seen.at(-1), '|Off · iamwork.ing');
 });
-test('the site name is there the whole time, with or without a status', () => {
-  for (const t of [...texts('In a meeting', 'Recording a video'), ...texts('Busy', ''), ...texts('', 'Off')]) assert.ok(t.endsWith('iamwork.ing'), t);
-  assert.equal(texts('Busy', '').at(-1), 'iamwork.ing');
-  assert.deepEqual(texts('', ''), [fullTitle('')]);
+test('a new status slips in behind what is scrolling off', () => {
+  assert.deepEqual(round('Off', { step: 2, name: 'Busy' }).slice(1, 5), ['ff · iamwork.ing · Off', 'f · iamwork.ing · Busy', '· iamwork.ing · Busy', '|iamwork.ing · Busy']);
 });
-test('emoji are never cut in half, and the longest name is done within a few seconds', () => {
-  assert.ok(texts('', '🎥 On').includes('▐🎥 On · iamwork.ing'));
-  for (const t of texts('🎥', '🎧')) assert.ok(t.isWellFormed());
-  const slowest = titleSteps('x'.repeat(24), 'a b '.repeat(6), () => 1).reduce((ms, s) => ms + s.ms, 0);
-  assert.ok(slowest < 7000, String(slowest));
+test('a new status is swapped in place while resting', () => {
+  assert.equal(titleText(start, 'Busy'), 'Busy · iamwork.ing');
+  assert.equal(titleText({ front: 'site', out: null }, 'Busy'), 'iamwork.ing · Busy');
+});
+test('no step repeats or starts with a space, and emoji are never cut in half', () => {
+  for (const name of ['In a meeting', '🎥 On air', 'a']) {
+    const seen = round(name);
+    seen.forEach((t, i) => {
+      assert.ok(t.isWellFormed() && !t.startsWith(' '), t);
+      assert.notEqual(t, seen[i - 1]);
+    });
+  }
+  assert.equal(fullTitle(''), 'iamwork.ing');
 });

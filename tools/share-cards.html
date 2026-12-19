@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<!-- The pictures shown when someone shares a link: docs/media/share.png and share-agents.png.
+     To make them again, open this file in Chrome without a window, with full paths:
+       chrome --headless=new --hide-scrollbars --window-size=1200,630 --screenshot=C:\full\path\share.png "file:///C:/full/path/share-cards.html"
+       chrome --headless=new --hide-scrollbars --window-size=1200,630 --screenshot=C:\full\path\share-agents.png "file:///C:/full/path/share-cards.html?agents"
+     Make them on Windows, which has the page's font (Bahnschrift). -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Share cards</title>
+<style>
+  body { margin: 0; background: #15181b; }
+  svg { display: block; font-family: Bahnschrift, 'DIN Alternate', sans-serif; }
+  .ink { fill: #edf0f2; } .soft { fill: #9ba4ab; }
+</style>
+<svg id="card" xmlns="http://www.w3.org/2000/svg" width="1200" height="630"></svg>
+<script>
+  const GREEN = '#2fc862', RED = '#f0443a', BLUE = '#2f9bff', YELLOW = '#f5a623', PURPLE = '#a868f5', OFF = '#6b757d';
+  const CARDS = {
+    home: { line: 'A status light for your desk', all: [['Yellow', YELLOW, 1], ['Do not disturb', RED, 1], ['Busy', RED], ['Available', GREEN], ['In a meeting', BLUE], ['Away', PURPLE], ['Off', OFF]] },
+    agents: { line: 'Give your agent a light', all: [null, ['Done', GREEN], ['Working', BLUE], ['Waiting for you', YELLOW, 1], ['Stuck', RED], ['Off', OFF], null] },
+  };
+  const card = CARDS[location.search.slice(1)] || CARDS.home;
+  const svg = document.getElementById('card');
+  const add = (tag, attrs, text) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    if (text) el.textContent = text;
+    svg.append(el);
+  };
+  // a mark: a dot is solid, a ring is blinking
+  const mark = (x, y, r, color, ring) => add('circle', ring ? { cx: x, cy: y, r: r * .75, fill: 'none', stroke: color, 'stroke-width': r / 2 } : { cx: x, cy: y, r, fill: color });
+  const X = 96, Y = 315, [, color, ring] = card.all[3];
+  if (ring) add('circle', { cx: X, cy: Y, r: 197, fill: 'none', stroke: color, 'stroke-width': 30 });
+  else add('circle', { cx: X, cy: Y, r: 212, fill: color });
+  for (let a = -92; a <= 92; a += 4) {
+    const bold = a % 20 === 0;
+    add('line', { x1: bold ? 238 : 243, x2: 258, y1: 0, y2: 0, transform: `translate(${X} ${Y}) rotate(${a})`, stroke: bold ? '#9ba4ab' : '#343b41', 'stroke-width': bold ? 3 : 2 });
+  }
+  card.all.forEach((item, i) => {
+    if (!item) return;
+    const [name, c, r] = item;
+    const main = i === 3, a = (i - 3) * 20 * Math.PI / 180, reach = main ? 320 : 292;
+    const x = X + reach * Math.cos(a), y = Y + reach * Math.sin(a);
+    mark(x, y, main ? 21 : 10, c, r);
+    add('text', { x: x + (main ? 48 : 28), y: y + (main ? 31 : 12), 'font-size': main ? 88 : 34, 'font-weight': main ? 600 : 400, class: main ? 'ink' : 'soft' }, name);
+  });
+  add('text', { x: 1136, y: 90, 'font-size': 46, 'font-weight': 600, 'text-anchor': 'end', class: 'ink' }, 'iamwork.ing');
+  add('text', { x: 1136, y: 566, 'font-size': 38, 'text-anchor': 'end', class: 'ink' }, card.line);
+</script>
+</html>

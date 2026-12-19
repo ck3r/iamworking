@@ -14,6 +14,9 @@ import { createDial } from './dial.js';
 import { drawWheel } from './wheel.js';
 import { createTitle } from './title.js';
 import { cleanDay, addEntry, totals, duration, blocks, cleanWorkday, cleanZone, wallTime } from './today.js';
+import {
+  DAY, STEP, MAX_AHEAD, dayKey, parseDay, addDays, dayText, nextWorkday, cleanPlans, paint, addBuffers, addFocus, plannedAt, nextPlanned, plannedTotals, follow, planToLink, planFromLink,
+} from './plan.js';
 
 // ---- refuse to run inside another site's frame (clickjacking) ----------------
 if (window.top !== window.self) {
@@ -102,20 +105,26 @@ const DEFAULT_FAVICON = favicon.href;
 const faviconCache = new Map();
 let faviconNow = DEFAULT_FAVICON;
 
-function faviconFor(color) {
-  if (faviconCache.has(color)) return faviconCache.get(color);
+function faviconFor(color, ring) {
+  const key = `${color} ${ring}`;
+  if (faviconCache.has(key)) return faviconCache.get(key);
   const cv = document.createElement('canvas');
   cv.width = cv.height = 64;
   const g = cv.getContext('2d');
-  if (color === '#000000') drawLight(g, 64, color);   // unlit: a dark dot with a rim
+  g.beginPath();
+  if (ring) {                                         // blinking, like the mark on the page; grey while dark
+    g.arc(32, 32, 21, 0, Math.PI * 2);
+    g.lineWidth = 14;
+    g.strokeStyle = screen(color);
+    g.stroke();
+  } else if (color === '#000000') drawLight(g, 64, color);   // unlit: a dark dot with a rim
   else {                                              // the same plain dot as the one on the page
-    g.beginPath();
     g.arc(32, 32, 26, 0, Math.PI * 2);
     g.fillStyle = screen(color);
     g.fill();
   }
   const url = cv.toDataURL('image/png');
-  faviconCache.set(color, url);
+  faviconCache.set(key, url);
   return url;
 }
 function setFavicon(url) {
@@ -145,22 +154,28 @@ function pulse() {
   const animate = !REDUCED_MOTION.matches && (!hidden || !!pipWin);
   const { color, left } = animate ? frameAt(playing.sent, performance.now() - playing.at) : { color: still, left: Infinity };
   paintLight(color);
-  setFavicon(faviconFor(hidden ? still : color));
+  setFavicon(faviconFor(hidden ? still : color, blinks(playing.cmd)));
   if (left !== Infinity) pulseTimer = setTimeout(pulse, left + 1);
 }
 // Without the time in it, the dial looks like the small marks: filled when solid, a ring when blinking.
 function paintDial(color) {
+  if (painting) {                            // the dial shows the brush, not the light
+    $('disc').classList.remove('filled');
+    $('disc').style.backgroundColor = brush && brush.id !== 'off' ? screen(steadyColor(brush.cmd)) : '';
+    return;
+  }
   $('disc').classList.toggle('filled', $('clock').hidden && !(playing && blinks(playing.cmd)));
   $('disc').style.backgroundColor = color && color !== '#000000' ? screen(color) : '';
 }
 function paintLight(color) {
   paintDial(color);
   const lit = color && color !== '#000000' ? screen(color) : '';
-  $('dot').style.backgroundColor = lit;
-  $('dot').classList.toggle('dark', !lit);
-  const bulb = pipWin && pipWin.document.getElementById('bulb');
-  if (bulb) {
-    bulb.style.backgroundColor = lit;
+  // A blinking status is a ring everywhere, so it's still clear when nothing on screen may move.
+  for (const el of [$('dot'), pipWin && pipWin.document.getElementById('bulb')]) {
+    if (!el) continue;
+    el.style.setProperty('--lit', lit || 'var(--off)');
+    el.classList.toggle('dark', !lit);
+    el.classList.toggle('ring', !!playing && blinks(playing.cmd));
   }
 }
 REDUCED_MOTION.addEventListener('change', pulse);
@@ -273,25 +288,26 @@ function addLight() {
 const isOff = () => !chosen || chosen.id === 'off';
 const lastOn = () => (statusOf.get(port) || {}).on || cleanStatus(store.get('lastOn', null)) || STATUSES.find(s => s.id === 'available');
 function renderLights() {
-  const row = (label, act, { mark, current, peek } = {}) => {
+  const row = (label, act, { mark, current, peek, does } = {}) => {
     const b = h(document, 'button', { type: 'button' }, mark || h(document, 'span', { className: 'gap' }),
-      h(document, 'span', { className: 'name' }, label), ...(peek ? [h(document, 'span', { className: 'peek' }, peek)] : []));
+      h(document, 'span', { className: 'name' }, label), ...(peek ? [h(document, 'span', { className: 'peek' }, peek)] : []),
+      ...(does ? [h(document, 'span', { className: 'peek does' }, does)] : []));
     if (current) b.setAttribute('aria-current', 'true');
-    b.disabled = !!current;
     b.addEventListener('click', () => { openMenu('light', false, true); act(); });
     return h(document, 'li', {}, b);
   };
   const rule = () => h(document, 'li', { className: 'rule', attrs: { role: 'separator' } });
-  const paired = lights.map(p => row(lightLabel(p).toLowerCase(), () => usePort(p, 'Switched'), {
-    current: p === port, peek: statusOf.has(p) ? crumbWord(statusOf.get(p).now) : '',
+  // Clicking another light switches to it; clicking the one in use turns it off, or back on.
+  const flip = () => choose(isOff() ? lastOn() : STATUSES.find(s => s.id === 'off'));
+  const paired = lights.map(p => row(lightLabel(p).toLowerCase(), () => (p === port ? flip() : usePort(p, 'Switched')), {
+    current: p === port, does: p === port ? (isOff() ? 'turn on' : 'turn off') : '', peek: statusOf.has(p) ? crumbWord(statusOf.get(p).now) : '',
     mark: paintMark(h(document, 'span'), statusOf.has(p) ? statusOf.get(p).now.cmd : null),
   }));
   $('lightMenu').replaceChildren(
     ...(paired.length ? paired : [h(document, 'li', { className: 'note' }, connState.text.toLowerCase())]),
-    ...(canConnect ? [row(lights.length ? 'add light' : 'connect light', addLight)] : []),
+    ...(canConnect && !lights.length ? [row('connect light', addLight)] : []),
     rule(),
-    isOff() ? row('turn on', () => choose(lastOn()), { peek: crumbWord(lastOn()) })
-      : row('turn off', () => choose(STATUSES.find(s => s.id === 'off'))));
+    row('manage', () => openLink('lights')));
   $('lightBtn').setAttribute('aria-label', `Light menu. ${connState.text}`);
   $('lightBtn').title = connState.text;
   // Until a light is connected, the way to do it is in the bar too.
@@ -462,7 +478,8 @@ async function apply({ force = false } = {}) {
     const w = effective();
     preview(w && w.cmd);
     lastSent = null;
-    showError(`Couldn't change the light: ${e.message}. If it was unplugged, plug it back in; if another program is using it, try again.`);
+    showError(/timed out/.test(e.message) ? `${lights.length > 1 ? lightLabel(port) : 'The light'} isn't responding. Unplug it for 5 seconds, then plug it back in.`
+      : `Couldn't change the light: ${e.message}. If it was unplugged, plug it back in; if another program is using it, try again.`);
     log('error: ' + e.message);
   } finally {
     clearTimeout(late);
@@ -559,7 +576,9 @@ function renderNow() {
   const want = effective();
   renderCrumb(want);
   renderLights();
-  showTitle(want ? want.name : '');
+  if (want) showTitle(want.name);   // until there's a status, the tab keeps the page's own title
+  // An installed app's window reads "iamwork.ing - Busy", and holds still: the browser adds the app's name itself.
+  document.querySelector('meta[name=application-title]').content = want ? want.name : '';
   if (pipWin) {
     const d = pipWin.document;
     d.getElementById('nowLabel').textContent = want ? want.name : 'No status set';
@@ -574,11 +593,15 @@ function renderNow() {
 const dial = createDial({
   stage: $('stage'), knob: $('knob'), ticks: $('ticks'), list: $('dial'),
   reducedMotion: REDUCED_MOTION,
-  onPick: choose,
+  onPick: pick,
   onTap: () => openPane($('pane').hidden),
 });
 
-const chosenIndex = () => (chosen ? statuses.findIndex(s => s.id === chosen.id) : -1);
+// While a day is being planned, the dial, its keys and the color pane pick what to paint with.
+let painting = false, brush = null;          // brush: a status, or null to erase
+function pick(s) { if (painting) setBrush(s); else choose(s); }
+const picked = () => (painting ? brush : chosen);
+const chosenIndex = () => (picked() ? statuses.findIndex(s => s.id === picked().id) : -1);
 function showChosen() {
   dial.show(chosenIndex());
   renderPane();
@@ -589,7 +612,7 @@ function showChosen() {
 let clockTimer = null;
 function renderClock() {
   clearTimeout(clockTimer);
-  $('clock').hidden = store.get('showClock', true) === false;
+  $('clock').hidden = painting || store.get('showClock', true) === false;
   pulse();
   if ($('clock').hidden) return;
   const now = new Date();
@@ -608,11 +631,12 @@ function renderClock() {
 let blink = false;   // what the color pane offers; nothing is sent until a color is picked
 const swatches = COLORS.map(c => {
   const b = h(document, 'button', { type: 'button', className: 'swatch' });
-  b.addEventListener('click', () => choose(colorStatus(c.hex, blink, statuses)));
+  b.addEventListener('click', () => pick(colorStatus(c.hex, blink, statuses)));
   return { ...c, b };
 });
 
 function renderPane() {
+  const chosen = picked();
   for (const { b, name, hex } of swatches) {
     const s = colorStatus(hex, blink, statuses);
     b.replaceChildren(paintMark(h(document, 'span'), s.cmd), name);
@@ -630,6 +654,7 @@ function renderPane() {
 
 function openPane(open, moveFocus = false) {
   if (open) {
+    const chosen = picked();
     blink = !!chosen && blinks(chosen.cmd);
     if (chosen && chosen.id === 'custom') $('customColor').value = parseCmd(chosen.cmd)[0].color.toLowerCase();
     renderPane();
@@ -646,6 +671,7 @@ function changeStatuses(change) {
 }
 function statusesChanged() {
   statuses = listStatuses(store.get('statuses', null));
+  if (brush && isOwn(brush.id)) brush = cleanStatus(brush) || brush;
   for (const [p, s] of statusOf) statusOf.set(p, { now: cleanStatus(s.now), on: cleanStatus(s.on) });
   saveStatuses();
   const was = chosen;
@@ -777,7 +803,7 @@ function saveEditor(use) {
   const s = statuses.find(x => x.id === done.id);
   if (!s) { showError("Couldn't save the status: this browser isn't letting the page store anything."); return; }
   log(`${editing.id ? 'changed' : 'added'} status: ${s.name}`);
-  if (!editing.id && (use || editing.current)) choose(s);
+  if (!editing.id && (use || editing.current)) pick(s);
 }
 function buildStatuses() {
   fillStatusMenu();
@@ -787,7 +813,7 @@ function buildStatuses() {
   $('addStatus').addEventListener('click', () => openEditor());
   $('prefsAdd').addEventListener('click', () => openEditor());
   $('resetOrder').addEventListener('click', () => { changeStatuses(resetBuiltIns); $('prefsAdd').focus(); });
-  $('keepColor').addEventListener('click', () => openEditor(null, chosen.cmd));
+  $('keepColor').addEventListener('click', () => openEditor(null, picked().cmd));
   for (const id of ['editName', 'editWord']) $(id).addEventListener('input', () => { $('editProblem').textContent = ''; renderEditor(); });
   $('editColor').addEventListener('input', e => { editing.hex = e.target.value.toUpperCase(); renderEditor(); });
   for (const b of $('editMode').children) b.addEventListener('click', () => { editing.blink = b.value === 'blink'; renderEditor(); });
@@ -825,8 +851,8 @@ function goToNow(smooth) {
 }
 const expanded = () => $('day').classList.contains('expanded');
 // Every block at once, wrapped over several lines with nothing faded, or the one-line strip.
-function expandDay(on) {
-  store.set('wholeDay', on);
+function expandDay(on, keep = true) {
+  if (keep) store.set('wholeDay', on);
   clearTimeout(returnTimer);
   browsing = false;
   $('tip').hidden = true;
@@ -837,7 +863,7 @@ function expandDay(on) {
   renderScroller();
 }
 function browse() {
-  if (expanded()) return;
+  if (expanded() || stripSize().max < 1) return;
   browsing = true;
   $('tip').hidden = true;
   clearTimeout(returnTimer);
@@ -936,7 +962,7 @@ function pointAt(name) {
   pointedAt = x ? name : null;
   for (const el of document.querySelectorAll('#wheel g, #totals li')) el.classList.toggle('dim', !!x && el.dataset.name !== name);
   const share = x && all ? x.ms / all * 100 : 0;
-  $('wheelName').textContent = x ? x.name : 'Today';
+  $('wheelName').textContent = x ? x.name : viewed ? 'Planned' : 'Today';
   $('wheelTime').textContent = duration(x ? x.ms : all);
   $('wheelShare').textContent = !x ? '' : share < 1 ? 'under 1%' : `${Math.round(share)}%`;
 }
@@ -982,6 +1008,7 @@ function setZone(name) {
 function showNow() {
   clearTimeout(returnTimer);
   browsing = false;
+  if (viewed) goToDay(null);
   if (!$('blocks').querySelector('.current')) {
     allHours = true;
     renderWorkday();
@@ -1004,42 +1031,70 @@ function renderWorkday() {
   $('workdayBtn').setAttribute('aria-pressed', String(workdayShown()));
   $('workdayBtn').title = `${workdayShown() ? 'Showing' : 'Show'} only ${timeOf(w.start)} to ${timeOf(w.end)}. Change the hours in Preferences.`;
 }
+// What the marks on the timeline show: the status then, or a smaller mark for what's planned.
+function dressDot(dot, entry, planned) {
+  paintMark(dot, entry ? entry.cmd : planned ? planned.cmd : null);
+  dot.classList.toggle('planned', !!planned);
+}
 function renderToday() {
   $('tip').hidden = true;
   const now = Date.now();
+  const today = todayKey();
+  if (viewed && viewed <= today) viewed = null;      // the day being planned has begun
+  const key = viewed || today, plan = planFor(key);
   const day = cleanDay(store.get('today', []), now, zone);
   const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: zone });
   const wall = wallTime(now, zone);
   const work = { ...workday(), on: workdayShown() };
-  const shown = blocks(day, now, work.on ? work : undefined, zone);
-  const current = `${wall.month}/${wall.day} ${shown.findIndex(b => b.isNow)}`;
-  const date = opts => new Date(now).toLocaleDateString([], { ...opts, timeZone: zone });
-  $('dateDay').textContent = wall.day;
-  $('dateMonth').textContent = date({ month: 'long' });
-  $('dateWeekday').textContent = date({ weekday: 'short' });
-  $('dateYear').textContent = wall.year;
+  const shown = blocks(day, now, work.on ? work : undefined, zone, { plan, date: viewed ? parseDay(viewed) : undefined });
+  const current = `${key} ${shown.findIndex(b => b.isNow)}`;
+  const date = parseDay(key);
+  const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };   // it's read aloud when it changes
+  set('dateDay', String(date.day));
+  set('dateMonth', dayText(key, { month: 'long' }));
+  set('dateWeekday', dayText(key, { weekday: 'short' }));
+  set('dateYear', String(date.year));
+  $('prevDay').disabled = !viewed;
+  $('nextDay').disabled = key === addDays(today, MAX_AHEAD);
+  $('nowBtn').textContent = viewed ? 'Today' : 'Now';
+  $('nowBtn').title = viewed ? 'Back to today' : 'Go to the current time';
   $('blocks').replaceChildren(...shown.map(block => h(document, 'div', { className: block.isNow ? 'block current' : 'block' },
     h(document, 'p', {}, clock(block.t)),
     h(document, 'div', {}, ...block.slots.map(slot => {
-      const dot = paintMark(h(document, 'span'), slot.entry && slot.entry.cmd);
+      const dot = h(document, 'span', { dataset: { min: String(slot.min) } });
+      dressDot(dot, slot.entry, slot.planned);
       dot.classList.toggle('now', slot.isNow);
       dot.classList.toggle('later', slot.later);
       dot.classList.toggle('past', !!slot.entry && !slot.isNow);
-      const name = slot.entry ? slot.entry.name : slot.later ? 'Not yet' : 'Nothing recorded';
-      dot.addEventListener('pointerenter', () => showTip(dot, clock(slot.t), name));
+      dot.addEventListener('pointerenter', () => {
+        if (stroke) return;
+        const p = slot.later && plannedAt(planFor(key), slot.min);
+        showTip(dot, clock(slot.t), slot.entry ? slot.entry.name : p ? `${p.name} (planned)` : slot.later ? 'Nothing planned' : 'Nothing recorded');
+      });
       return dot;
     })))));
-  dayTotals = totals(day, now);
+  dayTotals = viewed ? plannedTotals(plan) : totals(day, now);
   $('wheel').hidden = !dayTotals.length;
   drawWheel($('wheel').querySelector('svg'), dayTotals);
   $('totals').replaceChildren(...dayTotals.map(x =>
     h(document, 'li', { dataset: { name: x.name } }, paintMark(h(document, 'span'), x.cmd), x.name, h(document, 'b', {}, duration(x.ms)))));
   pointAt(pointedAt);
   const { minute } = wall;
-  $('read').textContent = work.on && minute >= work.end ? `Your workday ended at ${timeOf(work.end)}.`
+  const on = plannedAt(plan, minute), next = nextPlanned(plan, minute);
+  const followed = on && chosen && on.cmd === chosen.cmd && on.name === chosen.name;
+  const coming = next ? `${followed && next.from === on.to ? 'Then' : 'Next:'} ${next.name} at ${timeOf(next.from)}.` : '';
+  if (painting) renderPainter(key, plan);
+  else $('read').textContent = viewed ? (plan.length ? 'The light follows this plan while the page is open.' : 'Nothing planned. Use the pencil to paint this day.')
+    : followed ? `${on.name} until ${timeOf(on.to)}. ${coming}`
+    : coming || (work.on && minute >= work.end ? `Your workday ended at ${timeOf(work.end)}.`
     : work.on && minute < work.start ? `Your workday starts at ${timeOf(work.start)}.`
-    : day.length ? 'Each dot is five minutes, each column half an hour. Rings are blinking.' : 'Choose a status to start your day.';
-  $('clearDay').hidden = !day.length;
+    : day.length ? 'Each dot is five minutes, each column half an hour. Rings are blinking.' : 'Choose a status to start your day.');
+  $('clearDay').hidden = viewed ? !plan.length : !day.length;
+  $('clearDay').textContent = viewed ? 'Clear plan' : 'Clear today';
+  const focus = focusNow(today, minute);
+  $('focusBtn').hidden = !!viewed;
+  $('focusBtn').textContent = focus ? 'Stop focus' : 'Focus';
+  $('focusBtn').title = focus ? `Ends at ${timeOf(focus.to)}` : 'Three rounds from now: 25 minutes of Do not disturb, then 5 of Available';
   if (current !== shownBlock) {
     if (!browsing) goToNow(shownBlock !== null);
     shownBlock = current;
@@ -1051,6 +1106,258 @@ function renderToday() {
 function startToday() {
   if (chosen && !cleanDay(store.get('today', []), Date.now(), zone).length) store.set('today', addEntry([], chosen, Date.now(), zone));
   renderToday();
+  renderEvening();
+}
+
+// ---- planning: other days, painting statuses on them, and following the plan ----
+// A day being looked at, or null for today. Days gone by aren't kept, so there's only forward.
+let viewed = null;
+const todayKey = () => dayKey(wallTime(Date.now(), zone));
+const planFor = key => cleanPlans(store.get('plans', {}), todayKey())[key] || [];
+const minuteNow = () => wallTime(Date.now(), zone).minute;
+function savePlan(key, plan) {
+  store.set('plans', cleanPlans({ ...cleanPlans(store.get('plans', {}), todayKey()), [key]: plan }, todayKey()));
+}
+window.addEventListener('storage', e => { if (e.key === 'statuslight.plans') renderToday(); });
+function goToDay(key) {
+  const today = todayKey();
+  viewed = key && key > today ? (key > addDays(today, MAX_AHEAD) ? addDays(today, MAX_AHEAD) : key) : null;
+  undo = [];
+  bufferAt = null;
+  clearTimeout(returnTimer);
+  browsing = allHours = false;
+  shownBlock = null;
+  renderWorkday();
+  renderToday();
+}
+
+let stroke = null;         // { from, to, plan } while dragging
+let undo = [];             // what the day looked like before each change
+let lastMin = null;        // where shift-click starts from
+let bufferAt = null;       // a meeting just painted, to offer time around it
+function setBrush(s) {
+  brush = s && { id: s.id, name: clip(s.name, MAX_NAME), cmd: s.cmd };
+  bufferAt = null;
+  $('eraser').setAttribute('aria-pressed', String(!brush));
+  showChosen();
+  pulse();
+}
+function setPainting(on) {
+  if (on === painting) return;
+  painting = on;
+  stroke = null;
+  undo = [];
+  lastMin = bufferAt = null;
+  $('day').classList.toggle('painting', on);
+  $('brushIcon').hidden = !on;
+  for (const id of ['paintButtons', 'paintTimes']) $(id).hidden = !on;
+  $('dayButtons').hidden = on;
+  if (!on) $('bufferTip').hidden = true;
+  $('paintBtn').setAttribute('aria-pressed', String(on));
+  // The whole day at once, so a stroke can run as far as it needs to.
+  expandDay(on || store.get('wholeDay', false) === true, false);
+  renderClock();
+  if (on) setBrush(chosen && chosen.id !== 'off' ? chosen : STATUSES.find(s => s.id === 'meeting'));
+  else { brush = null; showChosen(); followPlan(); }
+}
+const viewedKey = () => viewed || todayKey();
+const firstMinute = () => (viewed ? 0 : Math.floor(minuteNow() / STEP) * STEP);   // the past can't be planned
+function changePlan(change) {
+  const key = viewedKey(), was = planFor(key), next = change(was);
+  if (JSON.stringify(next) === JSON.stringify(was)) return false;
+  undo.push(was);
+  savePlan(key, next);
+  renderToday();
+  return true;
+}
+function paintSpan(from, to) {
+  from = Math.max(from, firstMinute());
+  if (from >= to) return;
+  bufferAt = brush && brush.id === 'meeting' ? from : null;
+  if (!changePlan(p => paint(p, from, to, brush))) renderToday();
+  $('read').textContent = `${brush ? brush.name : 'Nothing'}, ${timeOf(from)} to ${timeOf(to)}.`;
+}
+function renderPainter(key, plan) {
+  $('read').textContent = brush ? `Painting ${brush.name}. Drag across the dots; pick another status on the dial.` : 'Erasing. Drag across the dots.';
+  $('undoPaint').disabled = !undo.length;
+  $('clearPlan').disabled = $('copyPlan').disabled = !plan.length;
+  // Offer time around a meeting only where there's some left.
+  const busy = STATUSES.find(s => s.id === 'busy');
+  let any = false;
+  for (const b of $('bufferTip').querySelectorAll('button')) {
+    const sides = { before: b.value !== 'after', after: b.value !== 'before' };
+    b.disabled = bufferAt === null || JSON.stringify(addBuffers(plan, bufferAt, busy, sides)) === JSON.stringify(plan);
+    any ||= !b.disabled;
+  }
+  $('bufferTip').hidden = !any;
+  const first = firstMinute(), w = workday();
+  const fill = (select, from, to, start) => {
+    const value = select.value === '' ? start : Number(select.value);
+    select.replaceChildren(...Array.from({ length: Math.max(0, (to - from) / STEP) + 1 }, (_, i) => h(document, 'option', { value: String(from + i * STEP) }, timeOf(from + i * STEP))));
+    select.value = String(Math.min(to, Math.max(from, value)));
+  };
+  if (document.activeElement !== $('paintFrom')) fill($('paintFrom'), first, DAY - STEP, Math.max(first, w.start));
+  if (document.activeElement !== $('paintTo')) fill($('paintTo'), Number($('paintFrom').value) + STEP, DAY, Number($('paintFrom').value) + 60);
+}
+function buildPainter() {
+  const dots = $('blocks');
+  const minuteAt = e => {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    return el && dots.contains(el) && el.dataset.min !== undefined ? Number(el.dataset.min) : null;
+  };
+  const span = (a, b) => [Math.max(Math.min(a, b), firstMinute()), Math.max(a, b) + STEP];
+  const preview = e => {
+    const [from, to] = span(stroke.from, stroke.to);
+    const next = paint(stroke.plan, from, to, brush), now = minuteNow();
+    for (const dot of dots.querySelectorAll('.later')) dressDot(dot, null, plannedAt(next, Number(dot.dataset.min)));
+    const at = dots.querySelector(`[data-min="${stroke.to}"]`);
+    if (at) showTip(at, from < to ? `${timeOf(from)} to ${timeOf(to)}` : '', from < to ? (brush ? brush.name : 'Erase') : stroke.to < now ? "That's already past" : '');
+  };
+  dots.addEventListener('pointerdown', e => {
+    if (!painting || e.button) return;
+    const min = minuteAt(e);
+    if (min === null) return;
+    e.preventDefault();
+    dots.setPointerCapture(e.pointerId);
+    stroke = { from: e.shiftKey && lastMin !== null ? lastMin : min, to: min, plan: planFor(viewedKey()) };
+    preview();
+    const move = ev => {
+      const m = minuteAt(ev);
+      if (stroke && m !== null && m !== stroke.to) { stroke.to = m; preview(); }
+    };
+    const end = ev => {
+      dots.removeEventListener('pointermove', move);
+      dots.removeEventListener('pointerup', end);
+      dots.removeEventListener('pointercancel', end);
+      const s = stroke;
+      stroke = null;
+      if (!s) return;
+      $('tip').hidden = true;
+      lastMin = s.to;
+      if (ev.type === 'pointerup') paintSpan(...span(s.from, s.to)); else renderToday();
+    };
+    dots.addEventListener('pointermove', move);
+    dots.addEventListener('pointerup', end);
+    dots.addEventListener('pointercancel', end);
+  });
+  const undoLast = () => { if (undo.length) { savePlan(viewedKey(), undo.pop()); bufferAt = null; renderToday(); } };
+  $('paintBtn').addEventListener('click', () => setPainting(!painting));
+  $('paintDone').addEventListener('click', () => { setPainting(false); $('paintBtn').focus(); });
+  $('eraser').addEventListener('click', () => setBrush(brush ? null : chosen || STATUSES[0]));
+  $('undoPaint').addEventListener('click', undoLast);
+  $('clearPlan').addEventListener('click', () => { bufferAt = null; changePlan(() => []); });
+  $('paintFrom').addEventListener('change', () => renderPainter(viewedKey(), planFor(viewedKey())));
+  $('paintRange').addEventListener('click', () => paintSpan(Number($('paintFrom').value), Number($('paintTo').value)));
+  for (const b of $('bufferTip').querySelectorAll('button')) {
+    b.addEventListener('click', () => {
+      const at = bufferAt;
+      bufferAt = null;
+      changePlan(p => addBuffers(p, at, STATUSES.find(s => s.id === 'busy'), { before: b.value !== 'after', after: b.value !== 'before' }));
+    });
+  }
+  $('copyPlan').addEventListener('click', async () => {
+    const key = viewedKey();
+    try { await navigator.clipboard.writeText(location.origin + location.pathname + planToLink(key, planFor(key))); $('copyPlan').textContent = 'Copied'; }
+    catch { $('copyPlan').textContent = 'Copy failed'; }
+    setTimeout(() => { $('copyPlan').textContent = 'Copy link'; }, 1500);
+  });
+  document.addEventListener('keydown', e => {
+    if (!painting || document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape' && $('pane').hidden && $('crumbMenu').hidden && $('lightMenu').hidden) setPainting(false);
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.closest('input')) { e.preventDefault(); undoLast(); }
+  }, true);                // before the menus and the color pane close themselves on Escape
+
+  // Days: the arrows, the calendar, and the link back to today
+  $('prevDay').addEventListener('click', () => goToDay(addDays(viewedKey(), -1)));
+  $('nextDay').addEventListener('click', () => goToDay(addDays(viewedKey(), 1)));
+  $('pickDay').addEventListener('click', () => {
+    const input = $('dayInput'), today = todayKey();
+    Object.assign(input, { min: today, max: addDays(today, MAX_AHEAD), value: viewedKey() });
+    input.showPicker();
+  });
+  $('dayInput').addEventListener('change', () => { if (parseDay($('dayInput').value)) goToDay($('dayInput').value); });
+  $('focusBtn').addEventListener('click', toggleFocus);
+
+  $('eveningPlan').addEventListener('click', () => { goToDay(nextWorkday(todayKey())); setPainting(true); $('evening').hidden = true; $('day').scrollIntoView({ block: 'end' }); });
+  $('eveningSkip').addEventListener('click', () => { store.set('eveningSkipped', todayKey()); renderEvening(); });
+  $('eveningOn').checked = store.get('evening', true) !== false;
+  $('eveningOn').addEventListener('change', e => { store.set('evening', e.target.checked); renderEvening(); });
+  $('sharedUse').addEventListener('click', useShared);
+  $('sharedDay').addEventListener('change', renderShared);
+}
+
+// Change the light when the plan says so, while the page is open. See follow() in plan.js.
+function followPlan() {
+  if (painting) return;                      // half a plan isn't one yet
+  const key = todayKey();
+  const { state, set } = follow(planFor(key), key, minuteNow(), chosen, store.get('following', null));
+  store.set('following', state);
+  if (!set) return;
+  const s = cleanStatus(set);
+  if (s) { log(`plan: ${s.name}`); choose(s); }
+}
+let planTimer = null;
+function watchPlan() {
+  clearTimeout(planTimer);
+  followPlan();
+  planTimer = setTimeout(watchPlan, 60_000 - Date.now() % 60_000 + 50);
+}
+
+// Focus: three rounds from now, painted on today like anything else.
+function focusNow(today, minute) {
+  const f = store.get('focus', null);
+  return f && f.day === today && Number.isInteger(f.to) && f.to > minute && f.to <= DAY && planFor(today).some(p => p.to > minute && p.from < f.to) ? f : null;
+}
+function toggleFocus() {
+  const key = todayKey(), minute = minuteNow(), from = Math.floor(minute / STEP) * STEP, plan = planFor(key);
+  const running = focusNow(key, minute);
+  if (running) {
+    savePlan(key, paint(plan, from, running.to, null));
+    store.set('focus', null);
+  } else {
+    const [work, rest] = ['dnd', 'available'].map(id => STATUSES.find(s => s.id === id));
+    const { plan: next, to } = addFocus(plan, from, work, rest);
+    savePlan(key, next);
+    store.set('focus', { day: key, to });
+  }
+  followPlan();
+  renderToday();
+}
+
+// In the last 15 minutes of the workday, offer to plan the next one.
+function renderEvening() {
+  const today = todayKey(), minute = minuteNow(), w = workday(), next = nextWorkday(today);
+  const time = minute >= w.end - 15 && minute < w.end && ![0, 6].includes(new Date(`${today}T00:00Z`).getUTCDay());
+  const show = time && !painting && !viewed && store.get('evening', true) !== false && store.get('eveningSkipped', null) !== today && !planFor(next).length;
+  $('evening').hidden = !show;
+  if (!show) return;
+  $('eveningText').textContent = `Your workday ends at ${timeOf(w.end)}.`;
+  $('eveningPlan').textContent = next === addDays(today, 1) ? 'Plan tomorrow' : `Plan ${dayText(next, { weekday: 'long' })}`;
+}
+
+// A plan that came in a link. It's shown first and used only when you say so.
+let shared = null;
+function openShared(link) {
+  shared = link;
+  const today = todayKey(), max = addDays(today, MAX_AHEAD);
+  Object.assign($('sharedDay'), { min: today, max, value: link.key && link.key >= today && link.key <= max ? link.key : today });
+  $('sharedList').replaceChildren(...link.plan.map(p => h(document, 'li', {}, paintMark(h(document, 'span'), p.cmd), p.name, h(document, 'b', {}, `${timeOf(p.from)} to ${timeOf(p.to)}`))));
+  renderShared();
+  $('shared').showModal();
+}
+function renderShared() {
+  const key = $('sharedDay').value, today = todayKey();
+  const ok = !!parseDay(key) && key >= today && key <= addDays(today, MAX_AHEAD);
+  $('sharedUse').disabled = !ok;
+  $('sharedNote').textContent = !ok ? `Pick a day within the next ${MAX_AHEAD} days.` : planFor(key).length ? 'This replaces what you planned for that day.' : '';
+}
+function useShared() {
+  const key = $('sharedDay').value;
+  // Your own version of a status is used when it has the same name and color.
+  savePlan(key, shared.plan.map(p => ({ ...p, id: (statuses.find(s => s.name === p.name && s.cmd === p.cmd) || p).id })));
+  $('shared').close();
+  goToDay(key);
+  followPlan();
 }
 
 // ---- commands from links, the address bar and app shortcuts ------------------
@@ -1093,7 +1400,9 @@ function onKey(e) {
   if ((t.closest && t.closest('input, textarea, select')) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (document.querySelector('dialog[open]')) return;
   const s = statuses.find(x => x.key && x.key === e.key.toLowerCase());
-  if (s) { e.preventDefault(); choose(s); }
+  if (!s) return;
+  e.preventDefault();
+  if (e.view === window) pick(s); else choose(s);   // the pop-out always sets the light
 }
 
 function fillPip() {
@@ -1102,6 +1411,12 @@ function fillPip() {
 }
 
 // ---- pop-out (Document Picture-in-Picture) --------------------------------------
+function labelPip() {
+  const b = $('pipBtn');
+  b.title = pipWin ? 'Close the pop-out' : 'Pop out: a small window that stays on top';
+  b.setAttribute('aria-label', pipWin ? 'Close the pop-out' : 'Pop out');
+  b.setAttribute('aria-pressed', String(!!pipWin));
+}
 async function togglePip() {
   if (pipWin) { pipWin.close(); return; }
   let win;
@@ -1123,12 +1438,12 @@ async function togglePip() {
   d.addEventListener('keydown', onKey);
   win.addEventListener('pagehide', () => {
     pipWin = null;
-    $('pipBtn').textContent = 'Pop out';
+    labelPip();
   });
   pipWin = win;
   setTheme();
   fillPip();
-  $('pipBtn').textContent = 'Close pop-out';
+  labelPip();
   setConn(connState.state, connState.text);
   renderNow();
   pulse();
@@ -1221,6 +1536,36 @@ function buildPrefs() {
     });
   });
   $('prefsAddLight').addEventListener('click', addLight);
+  window.addEventListener('hashchange', () => openLink(location.hash));
+}
+
+// ---- links into the page: a word after # opens one part of it, such as iamwork.ing/#lights ----
+const PARTS = {
+  preferences: ['tabGeneral'], appearance: ['tabGeneral', 'partAppearance'], clock: ['tabGeneral', 'partClock'], workday: ['tabGeneral', 'partWorkday'],
+  statuses: ['tabStatuses'], lights: ['tabLights'],
+  setup: ['tabSetup'], shortcuts: ['tabSetup', 'partShortcuts'], install: ['tabSetup', 'partInstall'], outages: ['tabSetup', 'partOutages'], activity: ['tabSetup', 'partActivity'],
+};
+// The word leaves the address once it's read, so a reload doesn't open the same part again.
+function openLink(hash) {
+  const plan = planFromLink(hash);
+  if (plan || hash.startsWith('#plan=')) {
+    history.replaceState(null, '', location.pathname + location.search);
+    for (const d of document.querySelectorAll('dialog[open]')) d.close();
+    if (plan) openShared(plan); else showError("That link's plan couldn't be read.");
+    return;
+  }
+  const word = hash.replace(/^#/, '').toLowerCase();
+  const part = Object.hasOwn(PARTS, word) ? PARTS[word] : null;
+  if (!part && !['colors', 'new-status', 'plan'].includes(word)) return;
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  for (const d of document.querySelectorAll('dialog[open]')) if (!part || d.id !== 'prefs') d.close();
+  if (word === 'colors') { openPane(true, true); return; }
+  if (word === 'new-status') { openEditor(); return; }
+  if (word === 'plan') { setPainting(true); $('day').scrollIntoView({ block: 'end' }); return; }
+  if (!$('prefs').open) $('prefs').showModal();
+  showTab($(part[0]), true);
+  // Below the bar, which stays in place while the rest scrolls.
+  if (part[1]) $('prefs').scrollTop = $(part[1]).offsetTop - $('prefs').querySelector('.bar').offsetHeight;
 }
 
 // ---- setup ------------------------------------------------------------------
@@ -1229,7 +1574,7 @@ function build() {
   for (const b of $('mode').children) b.addEventListener('click', () => { blink = b.value === 'blink'; renderPane(); });
   $('customColor').addEventListener('change', e => {
     const hex = e.target.value.toUpperCase();
-    if (HEX_RE.test(hex)) choose(colorStatus(hex, blink, statuses));
+    if (HEX_RE.test(hex)) pick(colorStatus(hex, blink, statuses));
   });
   $('colors').addEventListener('click', () => openPane($('pane').hidden, true));
   $('paneClose').addEventListener('click', () => openPane(false, true));
@@ -1240,6 +1585,7 @@ function build() {
   buildStatuses();
   buildPrefs();
   buildStrip();
+  buildPainter();
   for (const el of [$('wheel'), $('totals')]) {
     el.addEventListener('pointerover', e => pointAt(e.target.closest('[data-name]')?.dataset.name));
     el.addEventListener('pointerleave', () => pointAt(null));
@@ -1256,12 +1602,14 @@ function build() {
   $('workdayEnd').addEventListener('change', e => setWorkday({ end: Number(e.target.value) }));
   $('expand').addEventListener('click', () => expandDay(!expanded()));
   expandDay(store.get('wholeDay', false) === true);
-  $('clearDay').addEventListener('click', () => { store.set('today', []); startToday(); });
+  $('clearDay').addEventListener('click', () => {
+    if (viewed) { savePlan(viewed, []); renderToday(); } else { store.set('today', []); startToday(); }
+  });
   renderClock();
   setInterval(() => { if (document.visibilityState !== 'hidden') startToday(); }, 60_000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') { renderClock(); startToday(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') { renderClock(); watchPlan(); startToday(); } });
 
-  for (const id of ['setup', 'prefs', 'editor']) {
+  for (const id of ['prefs', 'editor', 'shared']) {
     $(`${id}Btn`)?.addEventListener('click', () => $(id).showModal());
     $(`${id}Close`).addEventListener('click', () => $(id).close());
     $(id).addEventListener('pointerdown', e => { if (e.target === $(id)) $(id).close(); });   // outside it
@@ -1285,6 +1633,7 @@ function build() {
   // pop-out
   if ('documentPictureInPicture' in window) {
     $('pipBtn').hidden = false;
+    labelPip();
     $('pipBtn').addEventListener('click', togglePip);
   }
 
@@ -1338,6 +1687,7 @@ async function init() {
       if (!p.targetURL || p.targetURL === initialHref) return;
       const c = commandFrom(p.targetURL);
       if (c !== null) runCommand(c, 'shortcut');
+      openLink(new URL(p.targetURL).hash);
     });
   }
 
@@ -1370,7 +1720,9 @@ async function init() {
   }
 
   ready = true;
+  watchPlan();
   renderLights();
+  openLink(location.hash);
   if ($('watch').checked) setWatch(true);
 }
 

@@ -24,8 +24,7 @@ export function wallTime(t, zone) {
 }
 
 // The moment of a given minute of the day that `now` falls on there.
-function dayClock(now, zone) {
-  const d = wallTime(now, zone);
+function dayClock(now, zone, d = wallTime(now, zone)) {
   const asUTC = min => Date.UTC(d.year, d.month - 1, d.day, 0, min);
   const offset = t => {
     const w = wallTime(t, zone);
@@ -87,12 +86,13 @@ export function cleanWorkday(v) {
 // The day in 90-minute blocks from `start` to `end`, all of it unless told otherwise. A block is
 // 18 slots of five minutes each, with the last status in each slot, or null for none. The page
 // shows a block as three columns of six, so time runs down and every column is half an hour.
+// Slots still to come carry what's planned for them. Given a `date` after today, all of them are.
 const SLOTS = 18;
 const BLOCK_MIN = SLOTS * 5;
 
-export function blocks(day, now, { start: first, end: last } = { start: 0, end: 24 * 60 }, zone) {
-  const at = dayClock(now, zone);
-  const { minute } = wallTime(now, zone);
+export function blocks(day, now, { start: first, end: last } = { start: 0, end: 24 * 60 }, zone, { plan = [], date } = {}) {
+  const at = dayClock(now, zone, date);
+  const minute = date ? -1 : wallTime(now, zone).minute;
   return Array.from({ length: Math.ceil((last - first) / BLOCK_MIN) }, (_, i) => {
     const start = first + i * BLOCK_MIN;
     const stop = Math.min(start + BLOCK_MIN, last);   // the last block can be shorter
@@ -104,9 +104,11 @@ export function blocks(day, now, { start: first, end: last } = { start: 0, end: 
         const end = at(from + 5);
         return {
           t: at(from),
+          min: from,
           isNow: !later && minute < from + 5,
           later,
           entry: later ? null : day.findLast(x => x.t < end) || null,
+          planned: (later && plan.find(p => from >= p.from && from < p.to)) || null,
         };
       }),
     };
