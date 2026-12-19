@@ -2,7 +2,7 @@
 // Pages and files are fetched fresh when online (so updates show up right away) and
 // served from the cache when offline. Only this site's own files are ever cached;
 // status.claude.com and anything else cross-origin is left alone.
-const CACHE = 'status-light-v15';
+const CACHE = 'status-light-v16';
 const FILES = [
   './',
   './index.html',
@@ -16,6 +16,9 @@ const FILES = [
   './app.css',
   './pip.css',
   './manifest.webmanifest',
+  './icons/icon-16.png',
+  './icons/icon-32.png',
+  './icons/icon-48.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',

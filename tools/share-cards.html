@@ -44,6 +44,12 @@
     mark(x, y, main ? 21 : 10, c, r);
     add('text', { x: x + (main ? 48 : 28), y: y + (main ? 31 : 12), 'font-size': main ? 88 : 34, 'font-weight': main ? 600 : 400, class: main ? 'ink' : 'soft' }, name);
   });
+  // the logo (tools/make-icons.py), beside the name
+  add('clipPath', { id: 'tile' });
+  svg.lastChild.append(document.createElementNS('http://www.w3.org/2000/svg', 'rect'));
+  for (const [k, v] of Object.entries({ x: 808, y: 46, width: 60, height: 60, rx: 13 })) svg.lastChild.firstChild.setAttribute(k, v);
+  add('rect', { x: 808, y: 46, width: 60, height: 60, rx: 13, fill: '#22282d' });
+  add('circle', { cx: 823, cy: 76, r: 20.9, fill: 'none', stroke: '#edf0f2', 'stroke-width': 8.9, 'clip-path': 'url(#tile)' });
   add('text', { x: 1136, y: 90, 'font-size': 46, 'font-weight': 600, 'text-anchor': 'end', class: 'ink' }, 'iamwork.ing');
   add('text', { x: 1136, y: 566, 'font-size': 38, 'text-anchor': 'end', class: 'ink' }, card.line);
 </script>

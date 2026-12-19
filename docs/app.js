@@ -15,7 +15,7 @@ import { drawWheel } from './wheel.js';
 import { createTitle } from './title.js';
 import { cleanDay, addEntry, totals, duration, blocks, cleanWorkday, cleanZone, wallTime } from './today.js';
 import {
-  DAY, STEP, MAX_AHEAD, dayKey, parseDay, addDays, dayText, nextWorkday, cleanPlans, paint, addBuffers, addFocus, plannedAt, nextPlanned, plannedTotals, follow, planToLink, planFromLink,
+  DAY, STEP, MAX_AHEAD, dayKey, parseDay, addDays, dayText, cleanPlans, paint, plannedAt, nextPlanned, plannedTotals, follow, planToLink, planFromLink,
 } from './plan.js';
 
 // ---- refuse to run inside another site's frame (clickjacking) ----------------
@@ -98,6 +98,20 @@ function showError(msg) {
 }
 window.addEventListener('unhandledrejection', e => log('error: ' + ((e.reason && e.reason.message) || e.reason)));
 document.addEventListener('securitypolicyviolation', e => console.warn('blocked by the page security policy:', e.violatedDirective, e.blockedURI));
+
+// ---- a dot on the installed app's icon while the light is on ------------------
+// The icon itself can't change. Only the app's own window sets the dot: a tab would be speaking for a light it may not have.
+let badged = false;
+function showBadge() {
+  setBadge(!!port && !!lastSent && steadyColor(lastSent) !== '#000000');   // what the light took, not what it was asked for
+}
+function setBadge(on) {
+  if (on === badged || !navigator.setAppBadge || matchMedia('(display-mode: browser)').matches) return;
+  badged = on;
+  (on ? navigator.setAppBadge() : navigator.clearAppBadge()).catch(() => {});   // only a nicety
+}
+window.addEventListener('pagehide', () => setBadge(false));    // nothing keeps it true once the app is closed
+window.addEventListener('pageshow', e => { if (e.persisted) showBadge(); });
 
 // ---- live favicon and title (mirror the light) ------------------------------
 const favicon = $('favicon');
@@ -277,6 +291,7 @@ function setConn(state, text) {
     c.title = text;
   }
   renderLights();
+  showBadge();
 }
 
 // ---- the light menu, under the dot: which light, adding one, and on or off ----
@@ -483,6 +498,7 @@ async function apply({ force = false } = {}) {
     log('error: ' + e.message);
   } finally {
     clearTimeout(late);
+    showBadge();
   }
 }
 
@@ -1080,6 +1096,7 @@ function renderToday() {
     h(document, 'li', { dataset: { name: x.name } }, paintMark(h(document, 'span'), x.cmd), x.name, h(document, 'b', {}, duration(x.ms)))));
   pointAt(pointedAt);
   const { minute } = wall;
+  renderLine(day, planFor(today), minute);
   const on = plannedAt(plan, minute), next = nextPlanned(plan, minute);
   const followed = on && chosen && on.cmd === chosen.cmd && on.name === chosen.name;
   const coming = next ? `${followed && next.from === on.to ? 'Then' : 'Next:'} ${next.name} at ${timeOf(next.from)}.` : '';
@@ -1091,10 +1108,6 @@ function renderToday() {
     : day.length ? 'Each dot is five minutes, each column half an hour. Rings are blinking.' : 'Choose a status to start your day.');
   $('clearDay').hidden = viewed ? !plan.length : !day.length;
   $('clearDay').textContent = viewed ? 'Clear plan' : 'Clear today';
-  const focus = focusNow(today, minute);
-  $('focusBtn').hidden = !!viewed;
-  $('focusBtn').textContent = focus ? 'Stop focus' : 'Focus';
-  $('focusBtn').title = focus ? `Ends at ${timeOf(focus.to)}` : 'Three rounds from now: 25 minutes of Do not disturb, then 5 of Available';
   if (current !== shownBlock) {
     if (!browsing) goToNow(shownBlock !== null);
     shownBlock = current;
@@ -1102,11 +1115,49 @@ function renderToday() {
   renderScroller();
 }
 
+// ---- the day in one line: what it has shown, what's planned (fainter), and what's next ----
+// The rest of the day opens under it.
+function openDay(open) {
+  if (open === !$('dayBody').hidden) return;
+  if (!open) setPainting(false);
+  store.set('dayOpen', open);
+  $('dayBody').hidden = !open;
+  $('day').classList.toggle('open', open);
+  $('dayBar').setAttribute('aria-expanded', String(open));
+  if (!open) { if (viewed) goToDay(null); return; }
+  browsing = false;
+  goToNow(false);
+  renderScroller();
+}
+function renderLine(day, plan, minute) {
+  const w = workday().on ? workday() : { start: 0, end: DAY };
+  const past = day.map((x, i) => ({ cmd: x.cmd, from: wallTime(x.t, zone).minute, to: i + 1 < day.length ? wallTime(day[i + 1].t, zone).minute : minute }));
+  // The workday, stretched to fit anything before or after it.
+  const all = [w.start, w.end, minute, ...past.map(x => x.from), ...plan.map(x => x.to)];
+  const start = Math.min(...all), length = Math.max(...all) - start;
+  const part = (from, to, cmd, className) => {
+    const el = h(document, 'span', { className });
+    el.style.left = `${(from - start) / length * 100}%`;
+    el.style.width = `${(to - from) / length * 100}%`;
+    const color = cmd && (parseCmd(cmd).map(s => s.color).find(c => c !== '#000000') || '#000000');
+    if (color) el.style.backgroundColor = screen(color);
+    return el;
+  };
+  $('line').replaceChildren(
+    ...past.filter(x => x.to > x.from).map(x => part(x.from, x.to, x.cmd, '')),
+    ...plan.filter(x => x.to > minute).map(x => part(Math.max(x.from, minute), x.to, x.cmd, 'planned')),
+    part(minute, minute, null, 'here'));
+  const on = plannedAt(plan, minute), next = nextPlanned(plan, minute), last = day.at(-1);
+  const followed = on && chosen && on.cmd === chosen.cmd && on.name === chosen.name;
+  $('lineText').textContent = followed ? `${on.name} until ${timeOf(on.to)}`
+    : next ? `Next: ${next.name} at ${timeOf(next.from)}`
+    : last ? `${last.name} for ${duration(Date.now() - last.t)}` : 'Nothing yet';
+}
+
 // The first visit of a day starts it with the status the light already has.
 function startToday() {
   if (chosen && !cleanDay(store.get('today', []), Date.now(), zone).length) store.set('today', addEntry([], chosen, Date.now(), zone));
   renderToday();
-  renderEvening();
 }
 
 // ---- planning: other days, painting statuses on them, and following the plan ----
@@ -1121,10 +1172,11 @@ function savePlan(key, plan) {
 window.addEventListener('storage', e => { if (e.key === 'statuslight.plans') renderToday(); });
 function goToDay(key) {
   const today = todayKey();
+  if (key) openDay(true);
   viewed = key && key > today ? (key > addDays(today, MAX_AHEAD) ? addDays(today, MAX_AHEAD) : key) : null;
   undo = [];
   redo = [];
-  bufferAt = lastMin = lastSpan = null;
+  lastMin = null;
   clearTimeout(returnTimer);
   browsing = allHours = false;
   shownBlock = null;
@@ -1135,29 +1187,26 @@ function goToDay(key) {
 let stroke = null;         // { from, to, plan } while dragging
 let undo = [], redo = [];  // what the day looked like before each change, and after the ones taken back
 let lastBrush = null;      // what to go back to after erasing
-let lastSpan = null;       // the stretch painted last, { from, to }
 let lastMin = null;        // where shift-click starts from
-let bufferAt = null;       // a meeting just painted, to offer time around it
 function setBrush(s) {
   brush = s && { id: s.id, name: clip(s.name, MAX_NAME), cmd: s.cmd };
   if (brush) lastBrush = brush;
-  bufferAt = null;
   $('eraser').setAttribute('aria-pressed', String(!brush));
   showChosen();
   pulse();
 }
 function setPainting(on) {
   if (on === painting) return;
+  if (on) openDay(true);
   painting = on;
   stroke = null;
   undo = [];
   redo = [];
-  lastMin = bufferAt = lastSpan = null;
+  lastMin = null;
   $('day').classList.toggle('painting', on);
   $('brushIcon').hidden = !on;
   for (const id of ['paintButtons', 'paintTimes']) $(id).hidden = !on;
   $('dayButtons').hidden = on;
-  if (!on) $('bufferTip').hidden = true;
   $('toolRow').scrollLeft = 0;
   $('paintBtn').setAttribute('aria-pressed', String(on));
   // The whole day at once, so a stroke can run as far as it needs to.
@@ -1181,8 +1230,6 @@ function changePlan(change) {
 function paintSpan(from, to) {
   from = Math.max(from, firstMinute());
   if (from >= to) return;
-  bufferAt = brush && brush.id === 'meeting' ? from : null;
-  lastSpan = { from, to };
   if (!changePlan(p => paint(p, from, to, brush))) renderToday();
   $('read').textContent = `${brush ? brush.name : 'Nothing'}, ${timeOf(from)} to ${timeOf(to)}.`;
 }
@@ -1197,18 +1244,6 @@ function renderPainter(key, plan) {
   $('undoPaint').disabled = !undo.length;
   $('redoPaint').disabled = !redo.length;
   $('clearPlan').disabled = $('copyPlan').disabled = !plan.length;
-  // Offer time around a meeting only where there's some left.
-  const busy = STATUSES.find(s => s.id === 'busy');
-  let any = false;
-  for (const b of $('bufferTip').querySelectorAll('button')) {
-    const sides = { before: b.value !== 'after', after: b.value !== 'before' };
-    b.disabled = bufferAt === null || JSON.stringify(addBuffers(plan, bufferAt, busy, sides)) === JSON.stringify(plan);
-    any ||= !b.disabled;
-  }
-  const offered = any && $('bufferTip').hidden;
-  $('bufferTip').hidden = !any;              // it takes the place of painting by time
-  $('paintTimes').hidden = any;
-  if (offered) $('toolRow').scrollTo({ left: $('toolRow').scrollWidth, behavior: REDUCED_MOTION.matches ? 'instant' : 'smooth' });
   fadeTools();
   const first = firstMinute(), w = workday();
   const fill = (select, from, to, start) => {
@@ -1273,32 +1308,22 @@ function buildPainter() {
     if (stroke || !from.length) return;
     to.push(planFor(viewedKey()));
     savePlan(viewedKey(), from.pop());
-    bufferAt = null;
     renderToday();
   };
   const undoLast = () => step(undo, redo), redoLast = () => step(redo, undo);
   const erase = () => setBrush(brush ? null : lastBrush);
-  // The next or previous status on the dial. With Shift, the stretch painted last changes too.
-  const cycle = (by, repaint) => {
+  const cycle = by => {                      // the next or previous status on the dial
     const i = brush ? chosenIndex() : -1, n = statuses.length;
     setBrush(!brush ? lastBrush : statuses[i < 0 ? (by > 0 ? 0 : n - 1) : (i + by + n) % n]);
-    if (repaint && lastSpan) paintSpan(lastSpan.from, lastSpan.to);
   };
   $('paintBtn').addEventListener('click', () => setPainting(!painting));
   $('paintDone').addEventListener('click', () => { setPainting(false); $('paintBtn').focus(); });
   $('eraser').addEventListener('click', erase);
   $('undoPaint').addEventListener('click', undoLast);
   $('redoPaint').addEventListener('click', redoLast);
-  $('clearPlan').addEventListener('click', () => { bufferAt = null; changePlan(() => []); });
+  $('clearPlan').addEventListener('click', () => changePlan(() => []));
   $('paintFrom').addEventListener('change', () => renderPainter(viewedKey(), planFor(viewedKey())));
   $('paintRange').addEventListener('click', () => paintSpan(Number($('paintFrom').value), Number($('paintTo').value)));
-  for (const b of $('bufferTip').querySelectorAll('button')) {
-    b.addEventListener('click', () => {
-      const at = bufferAt;
-      bufferAt = null;
-      changePlan(p => addBuffers(p, at, STATUSES.find(s => s.id === 'busy'), { before: b.value !== 'after', after: b.value !== 'before' }));
-    });
-  }
   $('copyPlan').addEventListener('click', async () => {
     const key = viewedKey();
     try { await navigator.clipboard.writeText(location.origin + location.pathname + planToLink(key, planFor(key))); $('copyPlan').textContent = 'Copied'; }
@@ -1318,7 +1343,7 @@ function buildPainter() {
     else if (!mod && !e.altKey && !/^[a-z0-9]$/.test(key)) {
       if ((key === 'backspace' || key === 'delete') && !e.repeat) act = erase;
       const by = is('BracketRight', ']', '}') ? 1 : is('BracketLeft', '[', '{') ? -1 : 0;
-      if (by) act = () => cycle(by, e.shiftKey);
+      if (by) act = () => cycle(by);
     }
     if (act) { e.preventDefault(); act(); }
   }, true);                // before the menus and the color pane close themselves on Escape
@@ -1332,12 +1357,6 @@ function buildPainter() {
     input.showPicker();
   });
   $('dayInput').addEventListener('change', () => { if (parseDay($('dayInput').value)) goToDay($('dayInput').value); });
-  $('focusBtn').addEventListener('click', toggleFocus);
-
-  $('eveningPlan').addEventListener('click', () => { goToDay(nextWorkday(todayKey())); setPainting(true); $('evening').hidden = true; $('tools').scrollIntoView({ block: 'center' }); });
-  $('eveningSkip').addEventListener('click', () => { store.set('eveningSkipped', todayKey()); renderEvening(); });
-  $('eveningOn').checked = store.get('evening', true) !== false;
-  $('eveningOn').addEventListener('change', e => { store.set('evening', e.target.checked); renderEvening(); });
   $('sharedUse').addEventListener('click', useShared);
   $('sharedDay').addEventListener('change', renderShared);
 }
@@ -1357,38 +1376,6 @@ function watchPlan() {
   clearTimeout(planTimer);
   followPlan();
   planTimer = setTimeout(watchPlan, 60_000 - Date.now() % 60_000 + 50);
-}
-
-// Focus: three rounds from now, painted on today like anything else.
-function focusNow(today, minute) {
-  const f = store.get('focus', null);
-  return f && f.day === today && Number.isInteger(f.to) && f.to > minute && f.to <= DAY && planFor(today).some(p => p.to > minute && p.from < f.to) ? f : null;
-}
-function toggleFocus() {
-  const key = todayKey(), minute = minuteNow(), from = Math.floor(minute / STEP) * STEP, plan = planFor(key);
-  const running = focusNow(key, minute);
-  if (running) {
-    savePlan(key, paint(plan, from, running.to, null));
-    store.set('focus', null);
-  } else {
-    const [work, rest] = ['dnd', 'available'].map(id => STATUSES.find(s => s.id === id));
-    const { plan: next, to } = addFocus(plan, from, work, rest);
-    savePlan(key, next);
-    store.set('focus', { day: key, to });
-  }
-  followPlan();
-  renderToday();
-}
-
-// In the last 15 minutes of the workday, offer to plan the next one.
-function renderEvening() {
-  const today = todayKey(), minute = minuteNow(), w = workday(), next = nextWorkday(today);
-  const time = minute >= w.end - 15 && minute < w.end && ![0, 6].includes(new Date(`${today}T00:00Z`).getUTCDay());
-  const show = time && !painting && !viewed && store.get('evening', true) !== false && store.get('eveningSkipped', null) !== today && !planFor(next).length;
-  $('evening').hidden = !show;
-  if (!show) return;
-  $('eveningText').textContent = `Your workday ends at ${timeOf(w.end)}.`;
-  $('eveningPlan').textContent = next === addDays(today, 1) ? 'Plan tomorrow' : `Plan ${dayText(next, { weekday: 'long' })}`;
 }
 
 // A plan that came in a link. It's shown first and used only when you say so.
@@ -1469,8 +1456,7 @@ function fillPip() {
 // ---- pop-out (Document Picture-in-Picture) --------------------------------------
 function labelPip() {
   const b = $('pipBtn');
-  b.title = pipWin ? 'Close the pop-out' : 'Pop out: a small window that stays on top';
-  b.setAttribute('aria-label', pipWin ? 'Close the pop-out' : 'Pop out');
+  b.title = pipWin ? 'Close the pop-out' : 'A small window that stays on top';
   b.setAttribute('aria-pressed', String(!!pipWin));
 }
 async function togglePip() {
@@ -1612,11 +1598,12 @@ function openLink(hash) {
   }
   const word = hash.replace(/^#/, '').toLowerCase();
   const part = Object.hasOwn(PARTS, word) ? PARTS[word] : null;
-  if (!part && !['colors', 'new-status', 'plan'].includes(word)) return;
+  if (!part && !['colors', 'new-status', 'day', 'plan'].includes(word)) return;
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   for (const d of document.querySelectorAll('dialog[open]')) if (!part || d.id !== 'prefs') d.close();
   if (word === 'colors') { openPane(true, true); return; }
   if (word === 'new-status') { openEditor(); return; }
+  if (word === 'day') { openDay(true); $('dayBar').scrollIntoView({ block: 'start' }); return; }
   if (word === 'plan') { setPainting(true); $('tools').scrollIntoView({ block: 'center' }); return; }
   if (!$('prefs').open) $('prefs').showModal();
   showTab($(part[0]), true);
@@ -1658,6 +1645,8 @@ function build() {
   $('workdayEnd').addEventListener('change', e => setWorkday({ end: Number(e.target.value) }));
   $('expand').addEventListener('click', () => expandDay(!expanded()));
   expandDay(store.get('wholeDay', false) === true);
+  openDay(store.get('dayOpen', false) === true);
+  $('dayBar').addEventListener('click', () => openDay($('dayBody').hidden));
   $('clearDay').addEventListener('click', () => {
     if (viewed) { savePlan(viewed, []); renderToday(); } else { store.set('today', []); startToday(); }
   });

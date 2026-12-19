@@ -27,13 +27,6 @@ export function addDays(key, n) {
   return d.toISOString().slice(0, 10);
 }
 export const dayText = (key, options) => utc(key).toLocaleDateString([], { ...options, timeZone: 'UTC' });
-// The next weekday, for planning ahead at the end of a Friday.
-export function nextWorkday(key) {
-  let next = addDays(key, 1);
-  while ([0, 6].includes(utc(next).getUTCDay())) next = addDays(next, 1);
-  return next;
-}
-
 // ---- plans ----
 const same = (a, b) => a === b || (!!a && !!b && a.name === b.name && a.cmd === b.cmd);
 function toSlots(plan) {
@@ -75,38 +68,14 @@ export function cleanPlans(v, today) {
   return out;
 }
 
-// Put a status (or null, to erase) on part of a day. With `free`, only where nothing is planned yet.
-export function paint(plan, from, to, status, { free = false } = {}) {
+// Put a status (or null, to erase) on part of a day.
+export function paint(plan, from, to, status) {
   const slots = toSlots(plan);
   const s = status && { id: status.id, name: status.name, cmd: status.cmd };
   for (let i = Math.max(0, Math.floor(from / STEP)); i < Math.min(SLOTS, Math.ceil(to / STEP)); i++) {
-    if (!free || !slots[i]) slots[i] = s;
+    slots[i] = s;
   }
   return fromSlots(slots);
-}
-
-// Time to get ready before a meeting and to wind down after it, where nothing else is planned.
-export const BUFFER = 10;
-export function addBuffers(plan, at, status, { before, after }) {
-  const m = plannedAt(plan, at);
-  if (!m) return plan;
-  let next = plan;
-  if (before) next = paint(next, m.from - BUFFER, m.from, status, { free: true });
-  if (after) next = paint(next, m.to, m.to + BUFFER, status, { free: true });
-  return next;
-}
-
-// Focus time: 25 minutes of work and a 5-minute break, three times over. Each round is one column of
-// the timeline, and all three are one block.
-export const FOCUS = { work: 25, rest: 5, rounds: 3 };
-export function addFocus(plan, from, work, rest) {
-  let next = plan, at = Math.floor(from / STEP) * STEP;
-  for (let i = 0; i < FOCUS.rounds; i++) {
-    next = paint(next, at, at + FOCUS.work, work);
-    next = paint(next, at + FOCUS.work, at + FOCUS.work + FOCUS.rest, rest);
-    at += FOCUS.work + FOCUS.rest;
-  }
-  return { plan: next, to: Math.min(at, DAY) };
 }
 
 export const plannedAt = (plan, minute) => plan.find(p => minute >= p.from && minute < p.to) || null;

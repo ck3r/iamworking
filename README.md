@@ -95,6 +95,8 @@ With the page (or the installed app, or the pop-out) focused, press a single key
 ### Install as an app
 Open **Preferences → Setup** and click **Install app**, or use the install icon in the address bar. You get a status light app with its own window that works offline. Right-click its taskbar or dock icon to jump straight to **Do not disturb**, **Available**, **In a meeting** or **Away**.
 
+The app's icon is a fixed picture, so it's a plain ring that doesn't look like a status. A dot on the icon means a light is connected and on. There's no dot when the light is off or unplugged, or the app is closed. The system picks the dot's color.
+
 ### Your own statuses
 Click the **+** under the dial, or **new status** at the end of the status menu, and give it a name, a color (solid or blinking) and a key. It joins the dial, the menu and the pop-out. Add a command too and it works as a short link: a status named Recording a video with the command `onair` opens with `iamwork.ing/onair`. The name works as well: `iamwork.ing/recording-a-video`. In **Preferences** (the person icon at the top right) you can edit or delete it, drag every status into your order, and choose a number or letter key for each, built-in ones included.
 
@@ -103,23 +105,21 @@ They're saved in this browser only. The extension and the local helper have the 
 ### The bar
 The top of the page reads as an address, `iamwork.ing / dnd`, with your current status as its last part. Click it to change the status; the words in its menu are the same ones the short links use. The dot before it is your light: it shows the same color, in time with the light itself, with a ring when it's blinking. It opens a menu of your lights: click another one to switch to it, or the highlighted one to turn it off and back on. **manage** goes to **Preferences → Lights**, to add, rename or remove them. The tab icon, the dial and the pop-out keep the same time; in a background tab the icon holds still. If your computer is set to reduce motion, nothing on the page blinks, and the ring still shows that the light does.
 
-A word after `#` opens one part of the page: `iamwork.ing/#preferences`, `#appearance`, `#clock`, `#workday`, `#statuses`, `#lights`, `#setup`, `#shortcuts`, `#install`, `#outages`, `#activity`, `#colors`, `#new-status` or `#plan`.
+A word after `#` opens one part of the page: `iamwork.ing/#preferences`, `#appearance`, `#clock`, `#workday`, `#statuses`, `#lights`, `#setup`, `#shortcuts`, `#install`, `#outages`, `#activity`, `#colors`, `#new-status`, `#day` or `#plan`.
 
-### Today
-Below the dial is today's date and your day in 90-minute blocks. Click the number for a calendar, or the arrows beside **Now** to look ahead; see [Plan a day](#plan-a-day). Each dot is five minutes, in the color of your status, and time runs down each column, so a column is half an hour. If the day doesn't fit, scroll to see earlier or later, or click **Expand** to see every block. The timeline shows your workday, 7:30 to 5:30 unless you change it in **Preferences**; the **Workday** button switches between that and all 24 hours. **Preferences** also hides the clock in the dial, which then fills with your color (blinking statuses stay a ring), and sets the time zone for the clock, date, timeline and workday. Rings are blinking statuses. It records changes made on the page, so it misses any made by the extension, the helper or a script. The history stays in your browser and is dropped when the day ends; **Clear today** removes it sooner. The wheel under the date shows how the day divides between the statuses you used; point at a slice for its time and share.
+### Your day
+Below the dial, one line shows your day so far, what's planned (fainter), and what's next. Click it for the rest: the date, and your day in 90-minute blocks. Click the number for a calendar, or the arrows beside **Now** to look ahead; see [Plan a day](#plan-a-day). Each dot is five minutes, in the color of your status, and time runs down each column, so a column is half an hour. If the day doesn't fit, scroll to see earlier or later, or click **Expand** to see every block. The timeline shows your workday, 7:30 to 5:30 unless you change it in **Preferences**; the **Workday** button switches between that and all 24 hours. **Preferences** also hides the clock in the dial, which then fills with your color (blinking statuses stay a ring), and sets the time zone for the clock, date, timeline and workday. Rings are blinking statuses. It records changes made on the page, so it misses any made by the extension, the helper or a script. The history stays in your browser and is dropped when the day ends; **Clear today** removes it sooner. The wheel under the date shows how the day divides between the statuses you used; point at a slice for its time and share.
 
 ### Plan a day
-Click the pencil above the date. The dial, its keys and the color pane now pick what to paint with, and the light itself doesn't change until you're done.
+Open **Your day** and click the pencil, or press `\`. The dial, its keys and the color pane now pick what to paint with, and the light itself doesn't change until you're done.
 - **Drag** across the dots, over as much of the day as you like. Click for five minutes, or hold `Shift` and click to paint from the last dot to that one.
 - **Erase** turns the pencil into an eraser. The two arrows undo and redo. **From … to** paints by time, without dragging.
-- After you paint a meeting, the page offers 10 busy minutes before it, after it, or both, so you have time to switch. It fills only free time.
 - **Keys while painting:** a status's own key picks it, as usual.
 
 | Key | Does |
 |---|---|
 | `\` | Starts or finishes painting |
 | `[` and `]` | Previous and next status on the dial |
-| `Shift` with `[` or `]` | The same, and changes the stretch you painted last |
 | `Backspace` | Eraser, and back to your status |
 | `Ctrl+Z` | Undo |
 | `Ctrl+Shift+Z` or `Ctrl+Y` | Redo |
@@ -129,14 +129,10 @@ Click the pencil above the date. The dial, its keys and the color pane now pick 
 
 The light follows today's plan while the page is open. Each planned stretch starts once, so a status you set by hand stays until the next planned change. When a stretch ends with nothing after it, the light goes back to what it showed before.
 
-**Focus** plans three rounds from now: 25 minutes of Do not disturb and 5 of Available. A round is one column of the timeline, and all three are one block. Click **Stop focus** to end it early.
-
-In the last 15 minutes of your workday a line at the top offers to plan the next one. Turn that off in **Preferences**.
-
 **What's kept:** plans stay in this browser until their day is over, up to 60 days ahead. Days gone by aren't kept at all. **Copy link** puts a day in a link, such as `iamwork.ing/#plan=2026-12-21~0900-1030.dnd~1100-1130.meeting`. Opening one shows the plan first and lets you pick the day, so the same link can be your usual day. Browsers don't send the part after `#` to any server, but anyone who has the link can read it, names of your own statuses included.
 
 ### Pop-out controller
-Click the pop-out icon at the top right to get a small window that stays on top of everything else, with all nine statuses one click away. It closes when you close the page or app. Needs Chrome or Edge 116+ on a computer.
+Click **Pop out**, beside **Colors**, to get a small window that stays on top of everything else, with all nine statuses one click away. It closes when you close the page or app. Needs Chrome or Edge 116+ on a computer.
 
 ### From the address bar or a link
 Any link to the page with `?s=` sets the light, for example `https://iamwork.ing/?s=dnd`. The page sets the status, then tidies the address back to plain `iamwork.ing/` so a reload doesn't repeat it.
@@ -379,7 +375,7 @@ A setting where the light follows the sky instead of your status, with data from
 - Global keyboard shortcuts in the browser extension.
 - The local helper as a single download that doesn't need Node.js, and an option to start it with the computer.
 ### Scheduler and calendars
-[Planning a day](#plan-a-day) and focus rounds work today. Next:
+[Planning a day](#plan-a-day) works today. An earlier version, tagged [`full-planner`](https://github.com/ck3r/iamworking/tree/full-planner), also had 25 + 5 minute focus rounds, buffers around meetings and an end-of-day reminder to plan ahead. They're out until someone misses them. Next:
 - Repeating plans, such as lunch at 12:00 on weekdays.
 - Join calendars (Google, Outlook, or any calendar's private `.ics` link): meetings fill in as In a meeting.
 - The page has to be open to change the light. Running a plan with it closed needs the [local helper](#local-helper).

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { STATUSES, pulseCmd } from '../docs/core.js';
 import { blocks } from '../docs/today.js';
 import {
-  addDays, parseDay, nextWorkday, cleanPlan, cleanPlans, paint, addBuffers, addFocus, plannedAt, nextPlanned, plannedTotals, follow, planToLink, planFromLink,
+  addDays, parseDay, cleanPlan, cleanPlans, paint, plannedAt, nextPlanned, plannedTotals, follow, planToLink, planFromLink,
 } from '../docs/plan.js';
 
 const st = id => { const { name, cmd } = STATUSES.find(s => s.id === id); return { id, name, cmd }; };
@@ -15,8 +15,6 @@ describe('days', () => {
   test('days are counted across months, years and leap days', () => {
     assert.equal(addDays('2026-12-31', 1), '2027-01-01');
     assert.equal(addDays('2028-03-01', -1), '2028-02-29');
-    assert.equal(nextWorkday('2026-12-18'), '2026-12-21');   // a Friday
-    assert.equal(nextWorkday('2026-12-16'), '2026-12-17');
     for (const bad of ['2026-02-30', '2026-13-01', '26-1-1', '', null, '__proto__']) assert.equal(parseDay(bad), null);
   });
 });
@@ -30,18 +28,6 @@ describe('painting', () => {
   test('erasing leaves a gap, and the edges of the day hold', () => {
     assert.deepEqual(brief(paint(day, 550, 650, null)), ['540-550 available', '650-660 available']);
     assert.deepEqual(brief(paint([], -30, 5000, st('off'))), ['0-1440 off']);
-  });
-  test('buffers fill only free time either side of the meeting', () => {
-    const plan = paint(paint([], 600, 630, st('meeting')), 595, 600, st('dnd'));
-    assert.deepEqual(brief(addBuffers(plan, 600, st('busy'), { before: true, after: true })), ['590-595 busy', '595-600 dnd', '600-630 meeting', '630-640 busy']);
-    assert.deepEqual(brief(addBuffers(plan, 600, st('busy'), { after: true })), ['595-600 dnd', '600-630 meeting', '630-640 busy']);
-    assert.deepEqual(brief(addBuffers([...paint([], 0, 30, st('meeting'))], 0, st('busy'), { before: true })), ['0-30 meeting']);
-  });
-  test('focus time is three rounds of 25 and 5 minutes, cut off at midnight', () => {
-    const { plan, to } = addFocus([], 542, st('dnd'), st('available'));
-    assert.deepEqual(brief(plan), ['540-565 dnd', '565-570 available', '570-595 dnd', '595-600 available', '600-625 dnd', '625-630 available']);
-    assert.equal(to, 630);
-    assert.equal(addFocus([], 1400, st('dnd'), st('available')).to, 1440);
   });
   test('saved plans are checked, and past days are dropped', () => {
     const ok = { from: 540, to: 600, ...st('dnd') };

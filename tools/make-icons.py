@@ -1,15 +1,15 @@
 """Draw the status-light app icons as PNGs using only the standard library.
 
 Usage:
-  python tools/make-icons.py docs/icons                  # web app icons (192, 512, maskable 512)
+  python tools/make-icons.py docs/icons                  # web app icons
   python tools/make-icons.py extension/icons 16,32,48,128  # extension icons
   python tools/make-icons.py docs/icons shortcuts        # the installed app's right-click menu
 """
 import math, struct, sys, zlib, os
 
-BG = (29, 29, 27)          # dark card
-LIGHT = (0, 230, 90)       # green status light
-HILITE = (220, 255, 230)
+TILE = (21, 24, 27)        # the page's dark background
+INK = (237, 240, 242)      # and its text
+RIM = (58, 65, 71)
 
 def png(path, w, h, px):
     raw = b''.join(b'\x00' + bytes(px[y * w * 4:(y + 1) * w * 4]) for y in range(h))
@@ -21,43 +21,29 @@ def png(path, w, h, px):
     with open(path, 'wb') as f:
         f.write(data)
 
-def mix(a, b, t):
-    return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
-
 def draw(size, maskable):
+    """The logo: the page's dial, a thick ring running off the left edge. White, so it never looks like a status."""
+    u = size / 64                                   # drawn on a 64-unit square
+    cx, outer, width = (18, 25, 9) if maskable else (16, 27, 12 if size < 24 else 10.5 if size < 48 else 9.5)
+    corner = 0 if maskable else 14                  # rounded square unless maskable (full bleed)
+    rim = 0 if maskable or size < 48 else 1         # a faint edge, so the tile shows on a dark taskbar
+    ss = 4                                          # supersampling
     px = bytearray(size * size * 4)
-    c = size / 2
-    corner = 0 if maskable else size * 0.22       # rounded square unless maskable (full bleed)
-    r_light = size * (0.26 if maskable else 0.30)  # keep inside the maskable safe zone
-    ss = 3                                          # supersampling
     for y in range(size):
         for x in range(size):
-            acc = [0.0, 0.0, 0.0, 0.0]
-            for sy in range(ss):
-                for sx in range(ss):
-                    fx = x + (sx + .5) / ss; fy = y + (sy + .5) / ss
-                    # rounded-square mask
-                    dx = max(abs(fx - c) - (c - corner), 0); dy = max(abs(fy - c) - (c - corner), 0)
-                    inside = (dx * dx + dy * dy) <= corner * corner if corner else True
-                    if not inside:
+            r = g = b = hits = 0
+            for j in range(ss):
+                for i in range(ss):
+                    fx, fy = (x + (i + .5) / ss) / u, (y + (j + .5) / ss) / u
+                    dx, dy = max(abs(fx - 32) - (32 - corner), 0), max(abs(fy - 32) - (32 - corner), 0)
+                    edge = corner - math.hypot(dx, dy) if dx and dy else min(fx, fy, 64 - fx, 64 - fy)
+                    if edge < 0:
                         continue
-                    d = math.hypot(fx - c, fy - c)
-                    col = BG
-                    # glow
-                    g = max(0.0, 1 - (d - r_light) / (r_light * 0.9)) if d > r_light else 1.0
-                    col = mix(col, LIGHT, 0.55 * g * g)
-                    if d <= r_light:
-                        # bulb with a soft highlight up-left
-                        hx = fx - (c - r_light * .35); hy = fy - (c - r_light * .35)
-                        h = max(0.0, 1 - math.hypot(hx, hy) / (r_light * .8))
-                        col = mix(LIGHT, HILITE, h * h * .8)
-                    acc[0] += col[0]; acc[1] += col[1]; acc[2] += col[2]; acc[3] += 255
-            n = ss * ss
-            i = (y * size + x) * 4
-            a = acc[3] / n
-            if a:
-                cov = acc[3] / 255
-                px[i:i + 4] = bytes([round(acc[0] / cov), round(acc[1] / cov), round(acc[2] / cov), round(a)])
+                    col = INK if outer - width <= math.hypot(fx - cx, fy - 32) <= outer else RIM if edge < rim else TILE
+                    r += col[0]; g += col[1]; b += col[2]; hits += 1
+            if hits:
+                k = (y * size + x) * 4
+                px[k:k + 4] = bytes([round(r / hits), round(g / hits), round(b / hits), round(255 * hits / ss ** 2)])
     return px
 
 # The same flat marks as on the page (docs/colors.js): a dot is solid, a ring blinks.
@@ -82,7 +68,7 @@ if sys.argv[2:] == ['shortcuts']:
     sys.exit()
 sizes = [int(s) for s in sys.argv[2].split(",")] if len(sys.argv) > 2 else None
 os.makedirs(out, exist_ok=True)
-jobs = [(f'icon-{s}.png', s, False) for s in sizes] if sizes else [('icon-192.png', 192, False), ('icon-512.png', 512, False), ('icon-maskable-512.png', 512, True)]
+jobs = [(f'icon-{s}.png', s, False) for s in sizes] if sizes else [(f'icon-{s}.png', s, False) for s in (16, 32, 48, 192, 512)] + [ ('icon-maskable-512.png', 512, True)]
 for name, size, mask in jobs:
     png(os.path.join(out, name), size, size, draw(size, mask))
     print('wrote', name)

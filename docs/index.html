@@ -73,7 +73,6 @@
   <span id="conn" class="visually-hidden" role="status">No light connected</span>
   <div class="lights">
     <button id="connectBtn" class="btn" type="button" hidden>Connect light</button>
-    <button id="pipBtn" class="btn icon" type="button" title="Pop out" aria-label="Pop out" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.5 10V6.5a2 2 0 0 0-2-2h-15a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H9"/><rect x="12.5" y="13" width="9" height="6.5" rx="1.5" fill="currentColor"/></svg></button>
     <button id="prefsBtn" class="btn icon" type="button" title="Preferences" aria-label="Preferences"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="10" r="3.2"/><path d="M6.4 18.6c1.3-2.2 3.3-3.4 5.6-3.4s4.3 1.2 5.6 3.4"/></svg></button>
   </div>
 </header>
@@ -86,7 +85,6 @@
   </p>
   <p id="outage" class="banner" role="status" hidden></p>
   <p id="error" class="banner bad" role="alert" hidden></p>
-  <p id="evening" class="banner" role="status" hidden><span id="eveningText"></span> <button id="eveningPlan" class="btn quiet" type="button"></button> <button id="eveningSkip" class="btn quiet" type="button">Not today</button></p>
 
   <section id="stage" aria-label="Status">
     <div id="knob" aria-hidden="true" title="Click for colors, drag to turn">
@@ -97,7 +95,10 @@
     </div>
     <div id="dial" role="radiogroup" aria-label="Status"></div>
     <button id="addStatus" type="button" title="New status" aria-label="New status"><svg class="plus" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" fill="none" stroke="currentColor" stroke-linecap="round"/></svg></button>
-    <button id="colors" class="btn" type="button" aria-expanded="false" aria-controls="pane"><span id="colorsMark" hidden></span><span id="colorsText">Colors</span></button>
+    <div id="stageButtons">
+      <button id="pipBtn" class="btn" type="button" aria-pressed="false" hidden>Pop out</button>
+      <button id="colors" class="btn" type="button" aria-expanded="false" aria-controls="pane"><span id="colorsMark" hidden></span><span id="colorsText">Colors</span></button>
+    </div>
     <div id="pane" role="dialog" aria-label="Colors" hidden>
       <div class="seg" id="mode" role="group" aria-label="Solid or blinking">
         <button type="button" value="solid">Solid</button>
@@ -110,7 +111,14 @@
     </div>
   </section>
 
-  <section id="day" aria-labelledby="dayTitle">
+  <section id="day" aria-label="Your day">
+    <button id="dayBar" type="button" aria-expanded="false" aria-controls="dayBody">
+      <span class="label">Your day</span>
+      <span id="line" aria-hidden="true"></span>
+      <span id="lineText"></span>
+      <svg class="crumb-chev" viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.8 6 6.2l4.5-4.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div id="dayBody" hidden>
     <div id="tools" role="group" aria-label="Timeline tools">
       <button id="paintBtn" type="button" title="Plan this day: paint statuses on it (\)" aria-label="Plan this day" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.2L16.4 4.4a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.2 19 4 20zM14.4 6.4l3.2 3.2"/></svg></button>
       <div id="toolRow">
@@ -118,7 +126,6 @@
         <button id="workdayBtn" class="btn quiet" type="button" aria-pressed="true">Workday</button>
         <button id="expand" class="btn quiet" type="button" aria-expanded="false" aria-controls="strip">Expand</button>
         <button id="clearDay" class="btn quiet" type="button" hidden>Clear today</button>
-        <button id="focusBtn" class="btn quiet" type="button">Focus</button>
       </div>
       <div id="paintButtons" class="buttons" hidden>
         <button id="paintDone" class="btn quiet main" type="button" title="Done (Esc)">Done</button>
@@ -132,12 +139,6 @@
         <select id="paintFrom" aria-label="From"></select>
         to <select id="paintTo" aria-label="To"></select>
         <button id="paintRange" class="btn quiet" type="button">Paint</button>
-      </div>
-      <div id="bufferTip" class="buttons" hidden>
-        <span>Add 10 busy minutes:</span>
-        <button class="btn quiet" type="button" value="before">Before</button>
-        <button class="btn quiet" type="button" value="after">After</button>
-        <button class="btn quiet" type="button" value="both">Both</button>
       </div>
       </div>
     </div>
@@ -167,6 +168,7 @@
     </div>
     <div id="wheel" aria-hidden="true" hidden><svg viewBox="-80 -80 160 160"></svg><p><span id="wheelName"></span><b id="wheelTime"></b><span id="wheelShare"></span></p></div>
     <ul id="totals"></ul>
+    </div>
     </div>
   </section>
 </main>
@@ -212,8 +214,6 @@
       <label>Ends <select id="workdayEnd"></select></label>
     </div>
     <p class="note">Statuses outside these hours are still recorded and counted in the totals. The Workday button by the timeline turns this on and off too.</p>
-    <label class="check"><input type="checkbox" id="eveningOn"> Remind me to plan the next day</label>
-    <p class="note">A line at the top of the page in the last 15 minutes of your workday, unless that day already has a plan.</p>
   </section>
   </div>
   <div id="paneStatuses" role="tabpanel" aria-labelledby="tabStatuses" hidden>

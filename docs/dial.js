@@ -148,13 +148,13 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
     // half the digits' width in from it, less the blank space a numeral has on its left.
     X = Math.max(20, Math.min(64, document.documentElement.clientWidth * .05)) + R * (.2023 - .018);
     // The current name is enlarged, and the longest one must still fit.
-    grow = w < 640 ? Math.max(.25, Math.min(.4, .25 + (w - 320) * .003)) : 1;
+    grow = w < 640 ? Math.max(.25, Math.min(.4, .25 + (w - 360) * .003)) : 1;
     most = w < 640 ? 7 : 9;
     dot = w < 640 ? 10 : 14;                 // from a name's left edge to the middle of its dot (.opt's padding + 6)
     const room = w - (X + R * 1.09 + 14) - 12;
     stage.style.setProperty('--name', `${Math.round(room / (1 + grow) - (w < 640 ? 25 : 46))}px`);
     stage.style.setProperty('--r', `${R}px`);
-    stage.style.setProperty('--x', `${X}px`);
+    stage.parentElement.style.setProperty('--x', `${X}px`);   // the timeline's tools line up with it too
     // Below the ticks there's always room for the buttons, which sit halfway down to the border.
     const h = Math.round(Math.max(R * 2.45 + 30, R * 1.98 + 112));
     stage.style.setProperty('--h', `${h}px`);
