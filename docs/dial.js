@@ -5,11 +5,11 @@
 import { paintMark } from './colors.js';
 
 export const SETTLE_MS = 1000;
-const STEP = 19;            // degrees between statuses
+const STEP = 20;            // degrees between statuses, and between the bold marks, so they line up
 const SVG = 'http://www.w3.org/2000/svg';
 
-export function createDial({ stage, knob, ticks, list, statuses, reducedMotion, onPick, onTap }) {
-  const N = statuses.length;
+export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, onTap }) {
+  let statuses = [], opts = [], N = 1;   // see setStatuses
   const mod = n => ((n % N) + N) % N;
   let current = -1;         // the chosen status, or -1 for none (a custom color, or nothing yet)
   let pos = 0;              // counts statuses, and keeps growing as the dial turns
@@ -17,21 +17,21 @@ export function createDial({ stage, knob, ticks, list, statuses, reducedMotion, 
   let rest = 0;             // where the dial was when the status was chosen
   let frame = 0;
   let timer = 0;
-  let R = 230, X = 0;
+  let R = 230, X = 0, grow = 1, most = 9, dot = 14;
 
   const ring = document.createElementNS(SVG, 'g');
   for (let i = 0; i < 90; i++) {
     const l = document.createElementNS(SVG, 'line');
     l.setAttribute('x1', i % 5 ? 95 : 93);
     l.setAttribute('x2', 99);
-    l.setAttribute('transform', `rotate(${i * 4})`);
+    l.setAttribute('transform', `rotate(${i * STEP / 5})`);
     if (i % 5 === 0) l.setAttribute('class', 'major');
     ring.append(l);
   }
   ticks.append(ring);
 
   list.style.setProperty('--settle', `${SETTLE_MS}ms`);
-  const opts = statuses.map((s, i) => {
+  const option = s => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'opt';
@@ -42,25 +42,40 @@ export function createDial({ stage, knob, ticks, list, statuses, reducedMotion, 
     const key = document.createElement('kbd');
     key.textContent = s.key;
     b.append(paintMark(document.createElement('span'), s.cmd), name, key);
-    b.addEventListener('click', () => onPick(statuses[i]));
+    b.addEventListener('click', () => onPick(s));
     name.addEventListener('animationend', () => b.classList.remove('quick'));
-    list.append(b);
     return b;
-  });
+  };
+
+  // Change the list of statuses. `i` is the chosen one's place in it, or -1.
+  function setStatuses(next, i) {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    statuses = next;
+    N = next.length;
+    opts = next.map(option);
+    list.replaceChildren(...opts);
+    current = i;
+    pos = target = rest = i < 0 ? mod(Math.round(target)) : i;   // already there, so nothing spins
+    show(i);
+  }
 
   function draw() {
     const mid = stage.clientHeight / 2;
-    const w = stage.clientWidth;
-    const grow = w < 640 ? Math.max(.25, Math.min(.5, .28 + (w - 320) * .004)) : 1;   // the longest name must fit
     // With no current status, none is enlarged until the dial turns.
     const emphasis = current < 0 ? Math.min(1, Math.abs(pos - rest)) : 1;
     opts.forEach((b, i) => {
       const off = mod(i - pos + N / 2) - N / 2;
       const a = off * STEP * Math.PI / 180;
       const near = Math.max(0, 1 - Math.abs(off)) * emphasis;
-      const reach = R * 1.09 + near * 14;
-      b.style.transform = `translate(${X + reach * Math.cos(a)}px, ${mid + reach * Math.sin(a)}px) translateY(-50%) scale(${1 + near * grow})`;
-      b.style.opacity = Math.max(0, Math.min(1, (N / 2 - Math.abs(off)) * 2.5));   // fades where the list wraps around
+      const size = 1 + near * grow;
+      // The middle of the dot, not the name's left edge, sits on the line of its bold mark.
+      const reach = R * 1.09 + dot * size + near * 14;
+      b.style.transform = `translate(${X + reach * Math.cos(a) - dot * size}px, ${mid + reach * Math.sin(a)}px) translateY(-50%) scale(${size})`;
+      // Only as many as fit around the light's edge show; the rest come around as it turns.
+      const shown = Math.max(0, Math.min(1, (Math.min(N, most) / 2 - Math.abs(off)) * 2.5));
+      b.style.opacity = shown;
+      b.style.pointerEvents = shown ? '' : 'none';
     });
     ring.setAttribute('transform', `rotate(${-pos * STEP})`);
   }
@@ -120,9 +135,18 @@ export function createDial({ stage, knob, ticks, list, statuses, reducedMotion, 
     if (!w) return;
     R = Math.max(w < 640 ? w * .3 : 120, Math.min(250, w * .27));
     X = Math.max(20, Math.min(64, window.innerWidth * .05));   // centered on the page's left margin (see app.css)
+    // The current name is enlarged, and the longest one must still fit.
+    grow = w < 640 ? Math.max(.25, Math.min(.5, .28 + (w - 320) * .004)) : 1;
+    most = w < 640 ? 7 : 9;
+    dot = w < 640 ? 10 : 14;                 // from a name's left edge to the middle of its dot (.opt's padding + 6)
+    const room = w - (X + R * 1.09 + 14) - 12;
+    stage.style.setProperty('--name', `${Math.round(room / (1 + grow) - (w < 640 ? 25 : 66))}px`);
     stage.style.setProperty('--r', `${R}px`);
     stage.style.setProperty('--x', `${X}px`);
-    stage.style.setProperty('--h', `${Math.round(R * 2.45 + 30)}px`);
+    // Below the ticks there's always room for the buttons, which sit halfway down to the border.
+    const h = Math.round(Math.max(R * 2.45 + 30, R * 1.98 + 112));
+    stage.style.setProperty('--h', `${h}px`);
+    stage.style.setProperty('--under', `${Math.round((h / 2 - R * .99) / 2)}px`);
     draw();
   }
 
@@ -184,5 +208,5 @@ export function createDial({ stage, knob, ticks, list, statuses, reducedMotion, 
   });
 
   new ResizeObserver(measure).observe(stage);
-  return { show, measure };
+  return { show, setStatuses };
 }

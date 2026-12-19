@@ -19,6 +19,7 @@
 <link rel="search" type="application/opensearchdescription+xml" title="iamwork.ing" href="opensearch.xml">
 <meta name="theme-color" content="#e6e9eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#15181b" media="(prefers-color-scheme: dark)">
+<script src="theme.js"></script>
 <link rel="stylesheet" href="app.css">
 <script type="module" src="app.js"></script>
 </head>
@@ -46,7 +47,7 @@
     <button id="connectBtn" class="btn" type="button" hidden>Connect light</button>
     <button id="pipBtn" class="btn" type="button" title="Keep a small always-on-top controller open" hidden>Pop out</button>
     <button id="setupBtn" class="btn" type="button">Setup</button>
-    <button id="prefsBtn" class="btn" type="button">Preferences</button>
+    <button id="prefsBtn" class="btn" type="button" title="Preferences" aria-label="Preferences"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="10" r="3.2"/><path d="M6.4 18.6c1.3-2.2 3.3-3.4 5.6-3.4s4.3 1.2 5.6 3.4"/></svg></button>
   </div>
 </header>
 
@@ -66,6 +67,7 @@
       <div id="clock"><span id="clockH"></span><span id="ampm" hidden><span id="clockAM">AM</span><span id="clockPM">PM</span></span><span id="clockM"></span></div>
     </div>
     <div id="dial" role="radiogroup" aria-label="Status"></div>
+    <button id="addStatus" type="button" title="New status" aria-label="New status"><svg class="plus" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" fill="none" stroke="currentColor" stroke-linecap="round"/></svg></button>
     <button id="colors" class="btn" type="button" aria-expanded="false" aria-controls="pane"><span id="colorsMark" hidden></span><span id="colorsText">Colors</span></button>
     <div id="pane" role="dialog" aria-label="Colors" hidden>
       <div class="seg" id="mode" role="group" aria-label="Solid or blinking">
@@ -75,6 +77,7 @@
       <button id="paneClose" class="btn quiet" type="button">Close</button>
       <div id="swatches"></div>
       <label><input type="color" id="customColor" value="#ff8800"> Any other color</label>
+      <button id="keepColor" class="btn quiet" type="button">Save as a status</button>
     </div>
   </section>
 
@@ -131,6 +134,7 @@
       <tr><td><code>yellow</code> <code>party</code> <code>police</code></td><td>Those statuses</td></tr>
       <tr><td><code>off</code> <code>offline</code></td><td>Off</td></tr>
       <tr><td><code>orange</code> <code>hotpink</code> <code>ff8800</code></td><td>Any CSS color name or hex code, solid</td></tr>
+      <tr><td><code>onair</code></td><td>A status you added, by its command or name</td></tr>
     </table>
   </section>
 
@@ -163,7 +167,22 @@
   <div class="bar">
     <h2 id="prefsTitle">Preferences</h2>
     <button id="prefsClose" class="btn quiet" type="button">Close</button>
+    <div id="tabs" role="tablist" aria-labelledby="prefsTitle">
+      <button id="tabGeneral" type="button" role="tab" aria-controls="paneGeneral" aria-selected="true">General</button>
+      <button id="tabStatuses" type="button" role="tab" aria-controls="paneStatuses" aria-selected="false" tabindex="-1">Statuses</button>
+      <button id="tabLights" type="button" role="tab" aria-controls="paneLights" aria-selected="false" tabindex="-1">Lights</button>
+    </div>
   </div>
+  <div id="paneGeneral" role="tabpanel" aria-labelledby="tabGeneral">
+  <section>
+    <h3 id="themeTitle">Appearance</h3>
+    <div id="theme" class="slider" role="radiogroup" aria-labelledby="themeTitle">
+      <label><input type="radio" name="theme" value="light"> Light</label>
+      <label><input type="radio" name="theme" value="auto"> Auto</label>
+      <label><input type="radio" name="theme" value="dark"> Dark</label>
+    </div>
+    <p class="note">Auto follows your computer.</p>
+  </section>
   <section>
     <h3>Clock</h3>
     <label class="check"><input type="checkbox" id="showClock"> Show the time inside the dial</label>
@@ -179,6 +198,61 @@
     </div>
     <p class="note">Statuses outside these hours are still recorded and counted in the totals. The Workday button by the timeline turns this on and off too.</p>
   </section>
+  </div>
+  <div id="paneStatuses" role="tabpanel" aria-labelledby="tabStatuses" hidden>
+  <section>
+    <h3 id="orderTitle">Statuses</h3>
+    <p class="note">Drag to reorder, or select a handle and press the up and down arrows. Choosing a key that's in use moves it.</p>
+    <ul id="order" aria-labelledby="orderTitle"></ul>
+    <span id="orderSaid" class="visually-hidden" role="status"></span>
+    <div class="buttons">
+      <button id="prefsAdd" class="btn quiet" type="button">New status</button>
+      <button id="resetOrder" class="btn quiet" type="button" hidden>Reset order and keys</button>
+    </div>
+  </section>
+  </div>
+  <div id="paneLights" role="tabpanel" aria-labelledby="tabLights" hidden>
+  <section>
+    <h3 id="lightListTitle">Lights</h3>
+    <p id="lightsNote" class="note"></p>
+    <ul id="lightList" aria-labelledby="lightListTitle"></ul>
+    <p id="lightsSaid" class="problem" role="alert"></p>
+    <div class="buttons"><button id="prefsAddLight" class="btn quiet" type="button">Add light</button></div>
+    <p id="lightsHelp" class="note"><b>Find</b> blinks a light white for a few seconds. Lights of the same model look identical to the browser, so after a restart or replug two names can trade places. Find shows you which is which.</p>
+  </section>
+  </div>
+</dialog>
+
+<dialog id="editor" aria-labelledby="editorTitle">
+  <form id="editorForm" novalidate>
+    <div class="bar">
+      <h2 id="editorTitle">New status</h2>
+      <button id="editorClose" class="btn quiet" type="button">Cancel</button>
+    </div>
+    <section>
+      <label class="field">Name <input id="editName" type="text" maxlength="24" autocomplete="off" aria-describedby="editProblem"></label>
+      <label class="field">Command <span class="slash">/<input id="editWord" type="text" maxlength="25" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="editLink editProblem"></span></label>
+      <p id="editLink" class="note hint"></p>
+      <div class="field" role="group" aria-label="Color">
+        <span>Color</span>
+        <div class="pick"><span id="editMark"></span><span id="editSwatches"></span><input type="color" id="editColor" aria-label="Any other color"></div>
+      </div>
+      <div class="field">
+        <span>Light</span>
+        <div class="seg" id="editMode" role="group" aria-label="Solid or blinking">
+          <button type="button" value="solid">Solid</button>
+          <button type="button" value="blink">Blinking</button>
+        </div>
+      </div>
+      <label class="field">Key <select id="editKey"></select></label>
+      <p id="editProblem" class="problem" role="alert"></p>
+      <div class="buttons">
+        <button id="editUse" class="btn main" type="submit" value="use">Save and use</button>
+        <button id="editSave" class="btn" type="submit" value="save">Save</button>
+        <button id="editDelete" class="btn quiet" type="button">Delete</button>
+      </div>
+    </section>
+  </form>
 </dialog>
 </div>
 </body>

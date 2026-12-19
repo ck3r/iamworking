@@ -2,13 +2,17 @@
 // Loaded as a module (strict mode, deferred). No HTML is ever built from strings:
 // the page's security policy enforces Trusted Types, so the DOM is built node by node.
 import {
-  STATUSES, OUTAGE_CMD, HEX_RE, MAX_NAME, isValidCmd, clip, parseCmd, sanitizeChosen,
+  STATUSES, OUTAGE_CMD, HEX_RE, MAX_NAME, isValidCmd, clip, parseCmd, pulseCmd, sanitizeChosen,
   resolveCommand, drawLight, writeToPort, fetchClaudeStatus,
 } from './core.js';
+import {
+  KEYS, listStatuses, saveStatus, removeStatus, setKey, setOrder, resetBuiltIns, nameProblem, wordProblem, toWord, findOwn, freeKey, isOwn, isOwnCmd,
+} from './statuses.js';
 import { COLORS, colorStatus, blinks, paintMark, screen } from './colors.js';
 import { frameAt, steadyColor } from './pulse.js';
 import { createDial } from './dial.js';
 import { drawWheel } from './wheel.js';
+import { createTitle } from './title.js';
 import { cleanDay, addEntry, totals, duration, blocks, cleanWorkday, cleanZone, wallTime } from './today.js';
 
 // ---- refuse to run inside another site's frame (clickjacking) ----------------
@@ -57,6 +61,7 @@ function h(doc, tag, props = {}, ...children) {
 let port = null;
 let zone = cleanZone(store.get('zone', null));   // the time zone to show, or undefined for the computer's own
 let lights = [];                             // the attached lights this site may use
+let statuses = listStatuses(store.get('statuses', null));   // built-in and your own, in order
 let chosen = loadChosen();                   // { id, name, cmd }
 let outage = null;                           // { description } while an outage is on
 let outageDismissed = false;
@@ -66,7 +71,14 @@ let lastSent = null;
 
 // Only trust saved values that still look like something this app would have saved.
 function loadChosen() {
-  return sanitizeChosen(store.get('chosen', null));
+  return cleanStatus(store.get('chosen', null));
+}
+// One of your own statuses is looked up, so it shows its latest name and color. If it was deleted,
+// its color stays.
+function cleanStatus(c) {
+  if (!c || !isOwn(c.id)) return sanitizeChosen(c);
+  const s = statuses.find(x => x.id === c.id);
+  return s ? { id: s.id, name: s.name, cmd: s.cmd } : sanitizeChosen({ ...c, id: 'custom' });
 }
 
 // ---- log & errors ---------------------------------------------------------
@@ -79,6 +91,7 @@ function showError(msg) {
   const b = $('error');
   b.textContent = msg || '';
   b.hidden = !msg;
+  $('lightsSaid').textContent = msg || '';   // Preferences covers the page
 }
 window.addEventListener('unhandledrejection', e => log('error: ' + ((e.reason && e.reason.message) || e.reason)));
 document.addEventListener('securitypolicyviolation', e => console.warn('blocked by the page security policy:', e.violatedDirective, e.blockedURI));
@@ -147,8 +160,7 @@ function paintLight(color) {
   $('dot').classList.toggle('dark', !lit);
   const bulb = pipWin && pipWin.document.getElementById('bulb');
   if (bulb) {
-    bulb.style.backgroundColor = lit || '#000000';
-    bulb.style.boxShadow = lit ? `0 0 24px ${lit}` : 'none';
+    bulb.style.backgroundColor = lit;
   }
 }
 REDUCED_MOTION.addEventListener('change', pulse);
@@ -165,13 +177,13 @@ function demoPort() {
     async open() { this.writable = { getWriter: () => ({ write: async bytes => log(`demo light ${n} <- ` + new TextDecoder().decode(bytes).trim()), releaseLock() {} }) }; },
     async close() { this.writable = null; },
     getInfo: () => ({}),
+    async forget() {},
   };
 }
 
 // Writes are queued so two quick clicks can't overlap on the port.
 let queue = Promise.resolve();
-function writeLight(cmd) {
-  const p = port;                // even if another light is picked while this waits its turn
+function writeLight(cmd, p = port) {
   const job = queue.then(async () => {
     await writeToPort(p, cmd, { onSent: sent => { if (p === port) preview(cmd, sent); } });
     if (!p.demo) log('light <- ' + cmd);
@@ -186,16 +198,37 @@ const statusOf = new Map();                  // port -> { now, on }
 let order = [];                              // the lights as the browser listed them
 let choseWithoutLight = false;               // a status picked with no light connected is for the next one
 function saveStatuses() {
-  if (order.length && !DEMO) store.set('lightStatuses', order.map(p => statusOf.get(p) || null));
+  if (!order.length || DEMO) return;
+  store.set('lightStatuses', order.map(p => statusOf.get(p) || null));
+  store.set('lightNames', { ...savedNames(), [order.length]: order.map(p => nameOf.get(p) || '') });
 }
 function loadStatuses() {
   const saved = store.get('lightStatuses', null);
   if (!Array.isArray(saved) || saved.length !== order.length) return;
   order.forEach((p, i) => {
-    const now = sanitizeChosen(saved[i] && saved[i].now);
-    if (now) statusOf.set(p, { now, on: sanitizeChosen(saved[i].on) });
+    const now = cleanStatus(saved[i] && saved[i].now);
+    if (now) statusOf.set(p, { now, on: cleanStatus(saved[i].on) });
   });
 }
+
+// Names you gave your lights, also by position. There's one list for each number of lights, so
+// unplugging one doesn't lose the names for when it's back.
+const MAX_LIGHT_NAME = 24;
+const nameOf = new Map();                    // port -> name
+const tidyName = s => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, MAX_LIGHT_NAME) : '');
+function savedNames() {
+  const v = store.get('lightNames', null);
+  return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+}
+function loadNames() {
+  const saved = DEMO ? null : savedNames()[order.length];
+  if (!Array.isArray(saved)) return;
+  order.forEach((p, i) => {
+    const name = tidyName(saved[i]);
+    if (name && !nameOf.has(p) && !order.some(x => nameOf.get(x) === name)) nameOf.set(p, name);
+  });
+}
+const lightLabel = p => nameOf.get(p) || `Light ${lightNumber(p)}`;
 
 // Two lights of the same model look identical to the browser, so they're numbered in the order
 // it lists them. A light keeps its number while this page is open.
@@ -211,7 +244,7 @@ function lightNumber(p) {
 }
 
 function portName(p) {
-  if (lights.length > 1) return `Light ${lightNumber(p)}`;
+  if (lights.length > 1 || nameOf.has(p)) return lightLabel(p);
   if (p.demo) return 'Demo light';
   const i = p.getInfo ? p.getInfo() : {};
   const hex = n => (n || 0).toString(16).padStart(4, '0');
@@ -238,7 +271,7 @@ function addLight() {
   if (DEMO) { const p = demoPort(); lights.push(p); usePort(p, 'Connected'); } else connect();
 }
 const isOff = () => !chosen || chosen.id === 'off';
-const lastOn = () => (statusOf.get(port) || {}).on || sanitizeChosen(store.get('lastOn', null)) || STATUSES.find(s => s.id === 'available');
+const lastOn = () => (statusOf.get(port) || {}).on || cleanStatus(store.get('lastOn', null)) || STATUSES.find(s => s.id === 'available');
 function renderLights() {
   const row = (label, act, { mark, current, peek } = {}) => {
     const b = h(document, 'button', { type: 'button' }, mark || h(document, 'span', { className: 'gap' }),
@@ -249,7 +282,7 @@ function renderLights() {
     return h(document, 'li', {}, b);
   };
   const rule = () => h(document, 'li', { className: 'rule', attrs: { role: 'separator' } });
-  const paired = lights.map(p => row(`light ${lightNumber(p)}`, () => usePort(p, 'Switched'), {
+  const paired = lights.map(p => row(lightLabel(p).toLowerCase(), () => usePort(p, 'Switched'), {
     current: p === port, peek: statusOf.has(p) ? crumbWord(statusOf.get(p).now) : '',
     mark: paintMark(h(document, 'span'), statusOf.has(p) ? statusOf.get(p).now.cmd : null),
   }));
@@ -264,6 +297,102 @@ function renderLights() {
   // Until a light is connected, the way to do it is in the bar too.
   $('connectBtn').hidden = !ready || !canConnect || !!port;
   $('connectBtn').textContent = lights.length ? 'Choose light' : 'Connect light';
+  renderLightList();
+}
+
+// ---- Preferences > Lights: name, find, use, add and remove ----
+const lightRows = new Map();                 // port -> { li, update }, kept so a name being typed isn't disturbed
+const FIND_MS = 3000;
+function renderLightList() {
+  for (const p of [...lightRows.keys()]) if (!lights.includes(p)) lightRows.delete(p);
+  for (const p of lights) if (!lightRows.has(p)) lightRows.set(p, lightRow(p));
+  const rows = lights.map(p => lightRows.get(p));
+  const list = $('lightList');
+  if (rows.length !== list.children.length || rows.some((r, i) => r.li !== list.children[i])) list.replaceChildren(...rows.map(r => r.li));
+  for (const r of rows) r.update();
+  $('lightsNote').textContent = !canConnect ? "This browser can't talk to USB lights. Use Chrome or Edge on a computer."
+    : rows.length ? 'The page controls the light in use. Each one keeps its own status.' : 'No light yet. Plug one in, then add it here.';
+  $('lightsHelp').hidden = !rows.length;
+  $('prefsAddLight').hidden = !canConnect;
+}
+function lightRow(p) {
+  const mark = h(document, 'span');
+  const name = h(document, 'input', { type: 'text', maxLength: MAX_LIGHT_NAME, autocomplete: 'off' });
+  const state = h(document, 'span', { className: 'state' });
+  const button = text => h(document, 'button', { type: 'button', className: 'btn quiet' }, text);
+  const use = button('Use'), find = button('Find'), remove = button('Remove');
+  name.addEventListener('change', () => {
+    const next = tidyName(name.value);
+    const taken = next && lights.some(x => x !== p && lightLabel(x).toLowerCase() === next.toLowerCase());
+    if (taken) showError(`Another light is already called ${next}.`);
+    else {
+      if (next) nameOf.set(p, next); else nameOf.delete(p);
+      showError('');
+      saveStatuses();
+    }
+    name.value = nameOf.get(p) || '';
+    if (p === port) setConn(connState.state, `Connected: ${portName(p)}`); else renderLights();
+  });
+  use.addEventListener('click', () => usePort(p, 'Switched'));
+  find.addEventListener('click', async () => {
+    find.disabled = true;
+    await findLight(p);
+    find.disabled = false;
+  });
+  remove.addEventListener('click', () => {
+    if (remove.textContent === 'Remove') remove.textContent = 'Remove this light?'; else removeLight(p);
+  });
+  remove.addEventListener('blur', () => { remove.textContent = 'Remove'; });
+  const li = h(document, 'li', {}, mark, name, state, h(document, 'div', { className: 'buttons' }, use, find, remove));
+  return { li, update() {
+    const label = lightLabel(p), s = statusOf.get(p);
+    paintMark(mark, s ? s.now.cmd : null);
+    state.textContent = s ? s.now.name : 'Not used yet';
+    name.placeholder = `Light ${lightNumber(p)}`;
+    if (document.activeElement !== name) name.value = nameOf.get(p) || '';
+    name.setAttribute('aria-label', `Name of ${label}`);
+    use.disabled = p === port;
+    use.textContent = p === port ? 'In use' : 'Use';
+    use.setAttribute('aria-label', p === port ? `${label} is in use` : `Use ${label}`);
+    find.setAttribute('aria-label', `Find ${label}`);
+    remove.hidden = !p.forget;
+  } };
+}
+// Blink one light white, then give it back its own status. One that was never used here goes off.
+async function findLight(p) {
+  try {
+    await writeLight(pulseCmd('#FFFFFF'), p);
+    showError('');
+    await new Promise(r => setTimeout(r, FIND_MS));
+    if (!lights.includes(p)) return;
+    if (p === port) await apply({ force: true });
+    else await writeLight(statusOf.has(p) ? statusOf.get(p).now.cmd : '#000000', p);
+  } catch (e) {
+    showError(`Couldn't reach ${lightLabel(p)}: ${e.message}.`);
+    if (p === port) pulse();
+  }
+}
+// Take back the browser's permission for a light. It keeps showing what it shows now.
+async function removeLight(p) {
+  const label = lightLabel(p);
+  try {
+    await queue;
+    await p.forget();
+  } catch (e) {
+    showError(`Couldn't remove ${label}: ${e.message}.`);
+    return;
+  }
+  lights = lights.filter(x => x !== p);
+  statusOf.delete(p);
+  nameOf.delete(p);
+  const current = p === port;
+  if (current) { port = null; lastSent = null; }
+  await refreshLights();
+  saveStatuses();
+  if (current) setConn('', lights.length ? 'Choose a light' : 'No light connected');
+  else if (port) setConn('ok', `Connected: ${portName(port)}`);
+  log(`removed ${label}`);
+  $('prefsAddLight').focus();
 }
 
 async function refreshLights() {
@@ -272,6 +401,7 @@ async function refreshLights() {
   order = found;
   for (const p of [...lightNumbers.keys()]) if (!lights.includes(p)) lightNumbers.delete(p);
   lights.forEach(lightNumber);
+  loadNames();
   // Remembered by position, the only thing that tells two lights apart. The browser may list them
   // in another order after it restarts or a light is plugged in again.
   if (lights.includes(port)) store.set('light', { index: lights.indexOf(port), count: lights.length });
@@ -358,7 +488,11 @@ function setChosen(status) {
 }
 
 // ---- the trail at the top: iamwork.ing / dnd, which is also the status's own short link ----
-const crumbWord = s => (s.id && s.id !== 'custom' ? s.id : s.name.toLowerCase());
+function crumbWord(s) {
+  if (STATUSES.some(x => x.id === s.id)) return s.id;
+  const own = statuses.find(x => x.id === s.id);
+  return (own && own.word) || s.name.toLowerCase();
+}
 function renderCrumb(want) {
   $('crumbName').textContent = want ? crumbWord(want) : 'set status';
   $('crumb').classList.toggle('unset', !want);
@@ -387,14 +521,18 @@ function openMenu(which, open, moveFocus = false) {
   menu.style.left = `${Math.round(Math.min(left, room))}px`;
   menu.querySelector('button:enabled').focus({ preventScroll: true });
 }
-function buildMenus() {
-  $('crumbMenu').append(...STATUSES.map(s => {
+function fillStatusMenu() {
+  const add = h(document, 'button', { type: 'button' }, $('addStatus').firstElementChild.cloneNode(true), h(document, 'span', { className: 'name' }, 'new status'));
+  add.addEventListener('click', () => { openMenu('status', false, true); openEditor(); });
+  $('crumbMenu').replaceChildren(...statuses.map(s => {
     const b = h(document, 'button', { type: 'button', dataset: { id: s.id } },
-      paintMark(h(document, 'span'), s.cmd), h(document, 'span', { className: 'name' }, s.id),
-      ...(s.name.toLowerCase() === s.id ? [] : [h(document, 'span', { className: 'peek' }, s.name.toLowerCase())]));
+      paintMark(h(document, 'span'), s.cmd), h(document, 'span', { className: 'name' }, crumbWord(s)),
+      ...(s.name.toLowerCase() === crumbWord(s) ? [] : [h(document, 'span', { className: 'peek' }, s.name.toLowerCase())]));
     b.addEventListener('click', () => { openMenu('status', false, true); choose(s); });
     return h(document, 'li', {}, b);
-  }));
+  }), h(document, 'li', { className: 'rule', attrs: { role: 'separator' } }), h(document, 'li', {}, add));
+}
+function buildMenus() {
   for (const [which, { button, menu }] of Object.entries(MENUS)) {
     $(button).addEventListener('click', () => openMenu(which, $(menu).hidden));
     $(menu).addEventListener('keydown', e => {
@@ -416,11 +554,12 @@ function buildMenus() {
   stuck();
 }
 
+const showTitle = createTitle(REDUCED_MOTION);
 function renderNow() {
   const want = effective();
   renderCrumb(want);
   renderLights();
-  document.title = want ? `${want.name} · iamwork.ing` : 'iamwork.ing';
+  showTitle(want ? want.name : '');
   if (pipWin) {
     const d = pipWin.document;
     d.getElementById('nowLabel').textContent = want ? want.name : 'No status set';
@@ -434,13 +573,14 @@ function renderNow() {
 // ---- the dial, colors and today ------------------------------------------------
 const dial = createDial({
   stage: $('stage'), knob: $('knob'), ticks: $('ticks'), list: $('dial'),
-  statuses: STATUSES, reducedMotion: REDUCED_MOTION,
+  reducedMotion: REDUCED_MOTION,
   onPick: choose,
   onTap: () => openPane($('pane').hidden),
 });
 
+const chosenIndex = () => (chosen ? statuses.findIndex(s => s.id === chosen.id) : -1);
 function showChosen() {
-  dial.show(chosen ? STATUSES.findIndex(s => s.id === chosen.id) : -1);
+  dial.show(chosenIndex());
   renderPane();
   renderToday();
 }
@@ -468,18 +608,19 @@ function renderClock() {
 let blink = false;   // what the color pane offers; nothing is sent until a color is picked
 const swatches = COLORS.map(c => {
   const b = h(document, 'button', { type: 'button', className: 'swatch' });
-  b.addEventListener('click', () => choose(colorStatus(c.hex, blink)));
+  b.addEventListener('click', () => choose(colorStatus(c.hex, blink, statuses)));
   return { ...c, b };
 });
 
 function renderPane() {
   for (const { b, name, hex } of swatches) {
-    const s = colorStatus(hex, blink);
+    const s = colorStatus(hex, blink, statuses);
     b.replaceChildren(paintMark(h(document, 'span'), s.cmd), name);
     if (s.id !== 'custom' && s.name !== name) b.append(h(document, 'small', {}, s.name));
     b.setAttribute('aria-pressed', String(!!chosen && s.cmd === chosen.cmd));
   }
   for (const b of $('mode').children) b.setAttribute('aria-pressed', String((b.value === 'blink') === blink));
+  $('keepColor').hidden = !chosen || !isOwnCmd(chosen.cmd);
   // With a custom color no status on the dial is current, so this button names it.
   const custom = !!chosen && chosen.id === 'custom';
   $('colorsMark').hidden = !custom;
@@ -496,6 +637,167 @@ function openPane(open, moveFocus = false) {
   $('pane').hidden = !open;
   $('colors').setAttribute('aria-expanded', String(open));
   if (moveFocus) (open ? $('pane').querySelector('.swatch[aria-pressed=true]') || swatches[0].b : $('colors')).focus();
+}
+
+// ---- your own statuses, their order and their keys (statuses.js) ----
+function changeStatuses(change) {
+  store.set('statuses', change(store.get('statuses', null)));   // read again, in case another tab changed it
+  statusesChanged();
+}
+function statusesChanged() {
+  statuses = listStatuses(store.get('statuses', null));
+  for (const [p, s] of statusOf) statusOf.set(p, { now: cleanStatus(s.now), on: cleanStatus(s.on) });
+  saveStatuses();
+  const was = chosen;
+  chosen = cleanStatus(chosen);
+  fillStatusMenu();
+  fillOrder();
+  dial.setStatuses(statuses, chosenIndex());
+  if (pipWin) fillPip();
+  if (chosen && (chosen.id !== was.id || chosen.name !== was.name || chosen.cmd !== was.cmd)) setChosen(chosen);
+  else renderPane();
+  apply();                        // sends only if the light's color changed
+}
+window.addEventListener('storage', e => { if (e.key === 'statuslight.statuses') statusesChanged(); });
+
+function fillKeys(select, id, key) {
+  const owner = k => statuses.find(s => s.key === k && s.id !== id);
+  select.replaceChildren(h(document, 'option', { value: '' }, 'No key'), ...KEYS.map(k =>
+    h(document, 'option', { value: k }, k.toUpperCase() + (owner(k) ? ` (${owner(k).name})` : ''))));
+  select.value = key;
+}
+
+// The list in Preferences.
+function fillOrder() {
+  const at = $('order').contains(document.activeElement) ? document.activeElement : null;
+  const focused = at && [at.closest('li').dataset.id, at.dataset.part];
+  $('order').replaceChildren(...statuses.map(orderRow));
+  if (focused) $('order').querySelector(`[data-id="${focused[0]}"] [data-part="${focused[1]}"]`)?.focus();
+  $('resetOrder').hidden = statuses.filter(s => !s.own).every((s, i) => s.id === STATUSES[i].id && s.key === STATUSES[i].key);
+}
+function orderRow(s) {
+  const grip = h(document, 'button', { type: 'button', className: 'grip', title: 'Drag to reorder', dataset: { part: 'grip' },
+    attrs: { 'aria-label': `Move ${s.name} with the up and down arrows` } });
+  const key = h(document, 'select', { className: 'key', dataset: { part: 'key' }, attrs: { 'aria-label': `Key for ${s.name}` } });
+  fillKeys(key, s.id, s.key);
+  key.addEventListener('change', () => changeStatuses(saved => setKey(saved, s.id, key.value)));
+  const li = h(document, 'li', { dataset: { id: s.id } }, grip, paintMark(h(document, 'span'), s.cmd), h(document, 'span', { className: 'name' }, s.name));
+  if (s.own) {
+    const edit = h(document, 'button', { type: 'button', className: 'btn quiet', dataset: { part: 'edit' }, attrs: { 'aria-label': `Edit ${s.name}` } }, 'Edit');
+    edit.addEventListener('click', () => openEditor(s));
+    li.append(edit);
+  }
+  li.append(key);
+  grip.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    const next = e.key === 'ArrowUp' ? li.previousElementSibling : li.nextElementSibling;
+    if (!next) return;
+    if (e.key === 'ArrowUp') li.after(next); else li.before(next);
+    keepOrder();
+    $('orderSaid').textContent = `${s.name}, ${statuses.findIndex(x => x.id === s.id) + 1} of ${statuses.length}`;
+  });
+  // Dragging moves the neighbors around this row, so the row being held never leaves the page.
+  grip.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    grip.setPointerCapture(e.pointerId);
+    li.classList.add('held');
+    const middle = el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+    const move = ev => {
+      let next;
+      while ((next = li.previousElementSibling) && ev.clientY < middle(next)) li.after(next);
+      while ((next = li.nextElementSibling) && ev.clientY > middle(next)) li.before(next);
+    };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('lostpointercapture', () => {
+      grip.removeEventListener('pointermove', move);
+      li.classList.remove('held');
+      keepOrder();
+    }, { once: true });
+  });
+  return li;
+}
+function keepOrder() {
+  const order = [...$('order').children].map(li => li.dataset.id);
+  if (order.some((id, i) => id !== statuses[i].id)) changeStatuses(saved => setOrder(saved, order));
+}
+
+// The form for a new status, or for changing one of yours.
+let editing = { id: null, hex: '#00FF66', blink: false, current: false };
+const editCmd = () => (editing.blink ? pulseCmd(editing.hex) : editing.hex);
+const editSwatches = COLORS.map(c => {
+  const b = h(document, 'button', { type: 'button', title: c.name, attrs: { 'aria-label': c.name } });
+  b.addEventListener('click', () => { editing.hex = c.hex; renderEditor(); });
+  return { ...c, b };
+});
+// `s` is the status to change; `cmd` is the current color, to save as a new one.
+function openEditor(s = null, cmd = null) {
+  const from = s ? s.cmd : cmd || '#00FF66';
+  editing = { id: s && s.id, hex: parseCmd(from)[0].color, blink: blinks(from), current: !!cmd };
+  openPane(false);
+  $('editorTitle').textContent = s ? 'Edit status' : 'New status';
+  $('editName').value = s ? s.name : '';
+  $('editWord').value = s ? s.word : '';
+  fillKeys($('editKey'), editing.id, s ? s.key : freeKey(store.get('statuses', null)));
+  $('editUse').hidden = !!s || !!cmd;               // the current color is already in use
+  $('editSave').classList.toggle('main', !!s || !!cmd);
+  $('editDelete').hidden = !s;
+  $('editDelete').textContent = 'Delete';
+  $('editProblem').textContent = '';
+  renderEditor();
+  $('editor').showModal();
+  $('editName').focus();
+}
+function renderEditor() {
+  const word = toWord($('editWord').value) || toWord($('editName').value);
+  $('editWord').placeholder = toWord($('editName').value) || 'onair';
+  $('editLink').textContent = word ? `Opens with ${location.host}/${word}` : 'A short word for links, like onair.';
+  paintMark($('editMark'), editCmd());
+  for (const { b, hex } of editSwatches) {
+    paintMark(b, editing.blink ? pulseCmd(hex) : hex);
+    b.setAttribute('aria-pressed', String(hex === editing.hex));
+  }
+  $('editColor').value = editing.hex.toLowerCase();
+  for (const b of $('editMode').children) b.setAttribute('aria-pressed', String((b.value === 'blink') === editing.blink));
+}
+function saveEditor(use) {
+  const status = { id: editing.id, name: $('editName').value, word: $('editWord').value, cmd: editCmd(), key: $('editKey').value };
+  const saved = store.get('statuses', null);
+  let done;
+  try {
+    done = saveStatus(saved, status);
+  } catch (e) {
+    $('editProblem').textContent = e.message;
+    if (nameProblem(saved, status.name, status.id)) $('editName').focus();
+    else if (wordProblem(saved, status.word, status.id)) $('editWord').focus();
+    return;
+  }
+  changeStatuses(() => done.saved);
+  $('editor').close();
+  const s = statuses.find(x => x.id === done.id);
+  if (!s) { showError("Couldn't save the status: this browser isn't letting the page store anything."); return; }
+  log(`${editing.id ? 'changed' : 'added'} status: ${s.name}`);
+  if (!editing.id && (use || editing.current)) choose(s);
+}
+function buildStatuses() {
+  fillStatusMenu();
+  fillOrder();
+  dial.setStatuses(statuses, chosenIndex());
+  $('editSwatches').append(...editSwatches.map(x => x.b));
+  $('addStatus').addEventListener('click', () => openEditor());
+  $('prefsAdd').addEventListener('click', () => openEditor());
+  $('resetOrder').addEventListener('click', () => { changeStatuses(resetBuiltIns); $('prefsAdd').focus(); });
+  $('keepColor').addEventListener('click', () => openEditor(null, chosen.cmd));
+  for (const id of ['editName', 'editWord']) $(id).addEventListener('input', () => { $('editProblem').textContent = ''; renderEditor(); });
+  $('editColor').addEventListener('input', e => { editing.hex = e.target.value.toUpperCase(); renderEditor(); });
+  for (const b of $('editMode').children) b.addEventListener('click', () => { editing.blink = b.value === 'blink'; renderEditor(); });
+  $('editorForm').addEventListener('submit', e => { e.preventDefault(); saveEditor(!!e.submitter && e.submitter.value === 'use'); });
+  $('editDelete').addEventListener('click', () => {
+    if ($('editDelete').textContent === 'Delete') { $('editDelete').textContent = 'Delete for good?'; return; }
+    changeStatuses(saved => removeStatus(saved, editing.id));
+    $('editor').close();
+    log('deleted a status');
+  });
 }
 
 // The time and status of a dot, in a tooltip at its top right.
@@ -755,7 +1057,7 @@ function startToday() {
 // resolveCommand (core.js) accepts a status word, a CSS color name or a hex code.
 function runCommand(text, source) {
   const shown = clip(String(text), 32);
-  const s = resolveCommand(text);
+  const s = findOwn(store.get('statuses', null), text) || resolveCommand(text);
   if (!s) {
     showError(`Unknown status "${shown}". Try dnd, busy, available, meeting, away, off, a color name like orange, or a hex code.`);
     log(`${source}: unknown "${shown}"`);
@@ -777,17 +1079,9 @@ function commandFrom(href) {
 }
 
 // ---- status buttons (pop-out) and number keys ---------------------------------
-function setSwatch(el, cmd) {
-  const steps = parseCmd(cmd).filter(s => s.color !== '#000000');
-  el.style.background = !steps.length ? '#000'
-    : steps.length === 1 ? steps[0].color
-    : `conic-gradient(${steps.map(s => s.color).join(',')},${steps[0].color})`;
-}
-
 function statusButton(doc, s) {
-  const sw = h(doc, 'span', { className: 'swatch' });
-  setSwatch(sw, s.cmd);
-  const b = h(doc, 'button', { type: 'button', className: 'status', title: `${s.name} (${s.key})` }, sw, h(doc, 'span', {}, s.short));
+  const sw = paintMark(h(doc, 'span'), s.cmd);
+  const b = h(doc, 'button', { type: 'button', className: 'status', title: s.key ? `${s.name} (${s.key.toUpperCase()})` : s.name }, sw, h(doc, 'span', {}, s.short));
   b.dataset.id = s.id;
   b.setAttribute('aria-pressed', 'false');
   b.addEventListener('click', () => choose(s));
@@ -797,8 +1091,14 @@ function statusButton(doc, s) {
 function onKey(e) {
   const t = e.target;
   if ((t.closest && t.closest('input, textarea, select')) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  const s = STATUSES.find(x => x.key === e.key);
+  if (document.querySelector('dialog[open]')) return;
+  const s = statuses.find(x => x.key && x.key === e.key.toLowerCase());
   if (s) { e.preventDefault(); choose(s); }
+}
+
+function fillPip() {
+  const d = pipWin.document;
+  d.getElementById('pipgrid').replaceChildren(...statuses.map(s => statusButton(d, s)));
 }
 
 // ---- pop-out (Document Picture-in-Picture) --------------------------------------
@@ -814,19 +1114,20 @@ async function togglePip() {
   const d = win.document;
   d.title = 'iamwork.ing';
   d.head.append(h(d, 'link', { rel: 'stylesheet', href: new URL('pip.css', document.baseURI).href }));
-  const grid = h(d, 'div', { className: 'pipgrid' }, ...STATUSES.map(s => statusButton(d, s)));
   d.body.append(
     h(d, 'div', { className: 'top' },
       h(d, 'div', { id: 'bulb', className: 'bulb', attrs: { 'aria-hidden': 'true' } }),
       h(d, 'div', { id: 'nowLabel' }),
       h(d, 'span', { id: 'conn', className: 'conn' }, h(d, 'span', { className: 'dot' }))),
-    grid);
+    h(d, 'div', { id: 'pipgrid', className: 'pipgrid' }));
   d.addEventListener('keydown', onKey);
   win.addEventListener('pagehide', () => {
     pipWin = null;
     $('pipBtn').textContent = 'Pop out';
   });
   pipWin = win;
+  setTheme();
+  fillPip();
   $('pipBtn').textContent = 'Close pop-out';
   setConn(connState.state, connState.text);
   renderNow();
@@ -887,13 +1188,48 @@ function setWatch(on) {
   }
 }
 
+// ---- preferences: light or dark, and the tabs ----
+// theme.js applies what's saved, here and before the page is first drawn.
+function setTheme(choice) {
+  if (choice) store.set('theme', choice);
+  const theme = globalThis.applyTheme();
+  for (const r of document.getElementsByName('theme')) r.checked = r.value === theme;
+  if (pipWin) pipWin.document.documentElement.style.colorScheme = theme === 'auto' ? '' : theme;
+}
+window.addEventListener('storage', e => { if (e.key === 'statuslight.theme') setTheme(); });
+
+function showTab(tab, moveFocus = false) {
+  for (const t of $('tabs').children) {
+    t.setAttribute('aria-selected', String(t === tab));
+    t.tabIndex = t === tab ? 0 : -1;
+    $(t.getAttribute('aria-controls')).hidden = t !== tab;
+  }
+  $('prefs').scrollTop = 0;
+  if (moveFocus) tab.focus();
+}
+function buildPrefs() {
+  setTheme();
+  $('theme').addEventListener('change', e => setTheme(e.target.value));
+  const tabs = [...$('tabs').children];
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => showTab(t));
+    t.addEventListener('keydown', e => {
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1 + tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      showTab(tabs[to % tabs.length], true);
+    });
+  });
+  $('prefsAddLight').addEventListener('click', addLight);
+}
+
 // ---- setup ------------------------------------------------------------------
 function build() {
   $('swatches').append(...swatches.map(x => x.b));
   for (const b of $('mode').children) b.addEventListener('click', () => { blink = b.value === 'blink'; renderPane(); });
   $('customColor').addEventListener('change', e => {
     const hex = e.target.value.toUpperCase();
-    if (HEX_RE.test(hex)) choose(colorStatus(hex, blink));
+    if (HEX_RE.test(hex)) choose(colorStatus(hex, blink, statuses));
   });
   $('colors').addEventListener('click', () => openPane($('pane').hidden, true));
   $('paneClose').addEventListener('click', () => openPane(false, true));
@@ -901,6 +1237,8 @@ function build() {
   document.addEventListener('pointerdown', e => { if (!$('pane').hidden && !e.target.closest('#pane, #knob, #colors')) openPane(false); });
 
   buildMenus();
+  buildStatuses();
+  buildPrefs();
   buildStrip();
   for (const el of [$('wheel'), $('totals')]) {
     el.addEventListener('pointerover', e => pointAt(e.target.closest('[data-name]')?.dataset.name));
@@ -923,10 +1261,10 @@ function build() {
   setInterval(() => { if (document.visibilityState !== 'hidden') startToday(); }, 60_000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') { renderClock(); startToday(); } });
 
-  for (const id of ['setup', 'prefs']) {
-    $(`${id}Btn`).addEventListener('click', () => $(id).showModal());
+  for (const id of ['setup', 'prefs', 'editor']) {
+    $(`${id}Btn`)?.addEventListener('click', () => $(id).showModal());
     $(`${id}Close`).addEventListener('click', () => $(id).close());
-    $(id).addEventListener('click', e => { if (e.target === $(id)) $(id).close(); });   // outside it
+    $(id).addEventListener('pointerdown', e => { if (e.target === $(id)) $(id).close(); });   // outside it
   }
 
   document.addEventListener('keydown', onKey);

@@ -1,5 +1,5 @@
 // Colors as the page shows them, and the marks used for statuses: a dot is solid, a ring blinks.
-import { STATUSES, parseCmd, pulseCmd } from './core.js';
+import { parseCmd, pulseCmd } from './core.js';
 
 const DARK = '#000000';
 
@@ -18,10 +18,10 @@ export const COLORS = [
   { name: 'Deep blue', hex: '#0000FF' }, { name: 'Purple', hex: '#FF0066' }, { name: 'White', hex: '#FFFFFF' },
 ];
 
-// A color, solid or blinking. One that already means a status gives that status.
-export function colorStatus(hex, blink) {
+// A color, solid or blinking. One that already means one of `statuses` gives that status.
+export function colorStatus(hex, blink, statuses) {
   const cmd = blink ? pulseCmd(hex) : hex;
-  const s = STATUSES.find(x => x.cmd === cmd);
+  const s = statuses.find(x => x.cmd === cmd);
   if (s) return { id: s.id, name: s.name, cmd };
   const quick = COLORS.find(c => c.hex === hex);
   return { id: 'custom', name: `${blink ? 'Blinking' : 'Solid'} ${quick ? quick.name.toLowerCase() : hex}`, cmd };

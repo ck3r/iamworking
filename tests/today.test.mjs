@@ -69,16 +69,16 @@ describe('today', () => {
 
 describe('color pane', () => {
   test('a color that already means a status gives that status', () => {
-    assert.equal(colorStatus('#FF0000', false).id, 'busy');
-    assert.equal(colorStatus('#FF0000', true).id, 'dnd');
-    assert.equal(colorStatus('#00FF00', false).id, 'available');
-    assert.equal(colorStatus('#FF6600', true).id, 'yellow');
+    assert.equal(colorStatus('#FF0000', false, STATUSES).id, 'busy');
+    assert.equal(colorStatus('#FF0000', true, STATUSES).id, 'dnd');
+    assert.equal(colorStatus('#00FF00', false, STATUSES).id, 'available');
+    assert.equal(colorStatus('#FF6600', true, STATUSES).id, 'yellow');
   });
   test('other colors are custom, valid, and survive being saved', () => {
-    assert.equal(colorStatus('#00FF66', true).name, 'Blinking teal');
-    assert.equal(colorStatus('#12AB34', false).name, 'Solid #12AB34');
+    assert.equal(colorStatus('#00FF66', true, STATUSES).name, 'Blinking teal');
+    assert.equal(colorStatus('#12AB34', false, STATUSES).name, 'Solid #12AB34');
     for (const { hex } of COLORS) for (const blink of [true, false]) {
-      const s = colorStatus(hex, blink);
+      const s = colorStatus(hex, blink, STATUSES);
       assert.ok(isValidCmd(s.cmd));
       assert.deepEqual(sanitizeChosen(s), s);
     }
