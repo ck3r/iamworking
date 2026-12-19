@@ -1123,7 +1123,8 @@ function goToDay(key) {
   const today = todayKey();
   viewed = key && key > today ? (key > addDays(today, MAX_AHEAD) ? addDays(today, MAX_AHEAD) : key) : null;
   undo = [];
-  bufferAt = null;
+  redo = [];
+  bufferAt = lastMin = lastSpan = null;
   clearTimeout(returnTimer);
   browsing = allHours = false;
   shownBlock = null;
@@ -1132,11 +1133,14 @@ function goToDay(key) {
 }
 
 let stroke = null;         // { from, to, plan } while dragging
-let undo = [];             // what the day looked like before each change
+let undo = [], redo = [];  // what the day looked like before each change, and after the ones taken back
+let lastBrush = null;      // what to go back to after erasing
+let lastSpan = null;       // the stretch painted last, { from, to }
 let lastMin = null;        // where shift-click starts from
 let bufferAt = null;       // a meeting just painted, to offer time around it
 function setBrush(s) {
   brush = s && { id: s.id, name: clip(s.name, MAX_NAME), cmd: s.cmd };
+  if (brush) lastBrush = brush;
   bufferAt = null;
   $('eraser').setAttribute('aria-pressed', String(!brush));
   showChosen();
@@ -1147,18 +1151,21 @@ function setPainting(on) {
   painting = on;
   stroke = null;
   undo = [];
-  lastMin = bufferAt = null;
+  redo = [];
+  lastMin = bufferAt = lastSpan = null;
   $('day').classList.toggle('painting', on);
   $('brushIcon').hidden = !on;
   for (const id of ['paintButtons', 'paintTimes']) $(id).hidden = !on;
   $('dayButtons').hidden = on;
   if (!on) $('bufferTip').hidden = true;
+  $('toolRow').scrollLeft = 0;
   $('paintBtn').setAttribute('aria-pressed', String(on));
   // The whole day at once, so a stroke can run as far as it needs to.
   expandDay(on || store.get('wholeDay', false) === true, false);
   renderClock();
   if (on) setBrush(chosen && chosen.id !== 'off' ? chosen : STATUSES.find(s => s.id === 'meeting'));
   else { brush = null; showChosen(); followPlan(); }
+  fadeTools();
 }
 const viewedKey = () => viewed || todayKey();
 const firstMinute = () => (viewed ? 0 : Math.floor(minuteNow() / STEP) * STEP);   // the past can't be planned
@@ -1166,6 +1173,7 @@ function changePlan(change) {
   const key = viewedKey(), was = planFor(key), next = change(was);
   if (JSON.stringify(next) === JSON.stringify(was)) return false;
   undo.push(was);
+  redo = [];
   savePlan(key, next);
   renderToday();
   return true;
@@ -1174,12 +1182,20 @@ function paintSpan(from, to) {
   from = Math.max(from, firstMinute());
   if (from >= to) return;
   bufferAt = brush && brush.id === 'meeting' ? from : null;
+  lastSpan = { from, to };
   if (!changePlan(p => paint(p, from, to, brush))) renderToday();
   $('read').textContent = `${brush ? brush.name : 'Nothing'}, ${timeOf(from)} to ${timeOf(to)}.`;
+}
+// The tools fade at an edge only when there's more to see past it.
+function fadeTools() {
+  const row = $('toolRow'), after = row.scrollWidth - row.clientWidth - row.scrollLeft;
+  row.style.setProperty('--before', `${Math.min(28, row.scrollLeft)}px`);
+  row.style.setProperty('--after', `${Math.max(0, Math.min(28, after))}px`);
 }
 function renderPainter(key, plan) {
   $('read').textContent = brush ? `Painting ${brush.name}. Drag across the dots; pick another status on the dial.` : 'Erasing. Drag across the dots.';
   $('undoPaint').disabled = !undo.length;
+  $('redoPaint').disabled = !redo.length;
   $('clearPlan').disabled = $('copyPlan').disabled = !plan.length;
   // Offer time around a meeting only where there's some left.
   const busy = STATUSES.find(s => s.id === 'busy');
@@ -1189,7 +1205,11 @@ function renderPainter(key, plan) {
     b.disabled = bufferAt === null || JSON.stringify(addBuffers(plan, bufferAt, busy, sides)) === JSON.stringify(plan);
     any ||= !b.disabled;
   }
-  $('bufferTip').hidden = !any;
+  const offered = any && $('bufferTip').hidden;
+  $('bufferTip').hidden = !any;              // it takes the place of painting by time
+  $('paintTimes').hidden = any;
+  if (offered) $('toolRow').scrollTo({ left: $('toolRow').scrollWidth, behavior: REDUCED_MOTION.matches ? 'instant' : 'smooth' });
+  fadeTools();
   const first = firstMinute(), w = workday();
   const fill = (select, from, to, start) => {
     const value = select.value === '' ? start : Number(select.value);
@@ -1200,6 +1220,15 @@ function renderPainter(key, plan) {
   if (document.activeElement !== $('paintTo')) fill($('paintTo'), Number($('paintFrom').value) + STEP, DAY, Number($('paintFrom').value) + 60);
 }
 function buildPainter() {
+  const row = $('toolRow');
+  row.addEventListener('scroll', fadeTools, { passive: true });
+  row.addEventListener('wheel', e => {         // an ordinary mouse wheel slides it too
+    if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    const was = row.scrollLeft;
+    row.scrollLeft += e.deltaMode ? e.deltaY * 40 : e.deltaY;
+    if (row.scrollLeft !== was) e.preventDefault();
+  }, { passive: false });
+  new ResizeObserver(fadeTools).observe(row);
   const dots = $('blocks');
   const minuteAt = e => {
     const el = document.elementFromPoint(e.clientX, e.clientY);
@@ -1240,11 +1269,26 @@ function buildPainter() {
     dots.addEventListener('pointerup', end);
     dots.addEventListener('pointercancel', end);
   });
-  const undoLast = () => { if (undo.length) { savePlan(viewedKey(), undo.pop()); bufferAt = null; renderToday(); } };
+  const step = (from, to) => {
+    if (stroke || !from.length) return;
+    to.push(planFor(viewedKey()));
+    savePlan(viewedKey(), from.pop());
+    bufferAt = null;
+    renderToday();
+  };
+  const undoLast = () => step(undo, redo), redoLast = () => step(redo, undo);
+  const erase = () => setBrush(brush ? null : lastBrush);
+  // The next or previous status on the dial. With Shift, the stretch painted last changes too.
+  const cycle = (by, repaint) => {
+    const i = brush ? chosenIndex() : -1, n = statuses.length;
+    setBrush(!brush ? lastBrush : statuses[i < 0 ? (by > 0 ? 0 : n - 1) : (i + by + n) % n]);
+    if (repaint && lastSpan) paintSpan(lastSpan.from, lastSpan.to);
+  };
   $('paintBtn').addEventListener('click', () => setPainting(!painting));
   $('paintDone').addEventListener('click', () => { setPainting(false); $('paintBtn').focus(); });
-  $('eraser').addEventListener('click', () => setBrush(brush ? null : chosen || STATUSES[0]));
+  $('eraser').addEventListener('click', erase);
   $('undoPaint').addEventListener('click', undoLast);
+  $('redoPaint').addEventListener('click', redoLast);
   $('clearPlan').addEventListener('click', () => { bufferAt = null; changePlan(() => []); });
   $('paintFrom').addEventListener('change', () => renderPainter(viewedKey(), planFor(viewedKey())));
   $('paintRange').addEventListener('click', () => paintSpan(Number($('paintFrom').value), Number($('paintTo').value)));
@@ -1262,9 +1306,21 @@ function buildPainter() {
     setTimeout(() => { $('copyPlan').textContent = 'Copy link'; }, 1500);
   });
   document.addEventListener('keydown', e => {
-    if (!painting || document.querySelector('dialog[open]')) return;
+    if (document.querySelector('dialog[open]') || e.target.closest?.('input, textarea')) return;
+    const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
+    // Keys by what they type or their place on the keyboard, and none that could be a status's own letter or number.
+    const is = (code, ...typed) => e.code === code || typed.includes(key);
+    if (is('Backslash', '\\') && !mod && !e.altKey && !e.repeat && !/^[a-z0-9]$/.test(key)) { e.preventDefault(); setPainting(!painting); return; }
+    if (!painting) return;
     if (e.key === 'Escape' && $('pane').hidden && $('crumbMenu').hidden && $('lightMenu').hidden) setPainting(false);
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.closest('input')) { e.preventDefault(); undoLast(); }
+    let act = null;
+    if (mod && !e.altKey) act = key === 'z' ? (e.shiftKey ? redoLast : undoLast) : key === 'y' && !e.shiftKey ? redoLast : null;
+    else if (!mod && !e.altKey && !/^[a-z0-9]$/.test(key)) {
+      if ((key === 'backspace' || key === 'delete') && !e.repeat) act = erase;
+      const by = is('BracketRight', ']', '}') ? 1 : is('BracketLeft', '[', '{') ? -1 : 0;
+      if (by) act = () => cycle(by, e.shiftKey);
+    }
+    if (act) { e.preventDefault(); act(); }
   }, true);                // before the menus and the color pane close themselves on Escape
 
   // Days: the arrows, the calendar, and the link back to today
@@ -1278,7 +1334,7 @@ function buildPainter() {
   $('dayInput').addEventListener('change', () => { if (parseDay($('dayInput').value)) goToDay($('dayInput').value); });
   $('focusBtn').addEventListener('click', toggleFocus);
 
-  $('eveningPlan').addEventListener('click', () => { goToDay(nextWorkday(todayKey())); setPainting(true); $('evening').hidden = true; $('day').scrollIntoView({ block: 'end' }); });
+  $('eveningPlan').addEventListener('click', () => { goToDay(nextWorkday(todayKey())); setPainting(true); $('evening').hidden = true; $('tools').scrollIntoView({ block: 'center' }); });
   $('eveningSkip').addEventListener('click', () => { store.set('eveningSkipped', todayKey()); renderEvening(); });
   $('eveningOn').checked = store.get('evening', true) !== false;
   $('eveningOn').addEventListener('change', e => { store.set('evening', e.target.checked); renderEvening(); });
@@ -1561,7 +1617,7 @@ function openLink(hash) {
   for (const d of document.querySelectorAll('dialog[open]')) if (!part || d.id !== 'prefs') d.close();
   if (word === 'colors') { openPane(true, true); return; }
   if (word === 'new-status') { openEditor(); return; }
-  if (word === 'plan') { setPainting(true); $('day').scrollIntoView({ block: 'end' }); return; }
+  if (word === 'plan') { setPainting(true); $('tools').scrollIntoView({ block: 'center' }); return; }
   if (!$('prefs').open) $('prefs').showModal();
   showTab($(part[0]), true);
   // Below the bar, which stays in place while the rest scrolls.

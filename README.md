@@ -111,8 +111,20 @@ Below the dial is today's date and your day in 90-minute blocks. Click the numbe
 ### Plan a day
 Click the pencil above the date. The dial, its keys and the color pane now pick what to paint with, and the light itself doesn't change until you're done.
 - **Drag** across the dots, over as much of the day as you like. Click for five minutes, or hold `Shift` and click to paint from the last dot to that one.
-- **Erase** turns the pencil into an eraser. **Undo** or `Ctrl+Z` takes back the last change. **From … to** paints by time, without dragging.
+- **Erase** turns the pencil into an eraser. The two arrows undo and redo. **From … to** paints by time, without dragging.
 - After you paint a meeting, the page offers 10 busy minutes before it, after it, or both, so you have time to switch. It fills only free time.
+- **Keys while painting:** a status's own key picks it, as usual.
+
+| Key | Does |
+|---|---|
+| `\` | Starts or finishes painting |
+| `[` and `]` | Previous and next status on the dial |
+| `Shift` with `[` or `]` | The same, and changes the stretch you painted last |
+| `Backspace` | Eraser, and back to your status |
+| `Ctrl+Z` | Undo |
+| `Ctrl+Shift+Z` or `Ctrl+Y` | Redo |
+| `Esc` | Done |
+
 - **Done** or `Esc` finishes. Planned time shows as smaller dots until it happens.
 
 The light follows today's plan while the page is open. Each planned stretch starts once, so a status you set by hand stays until the next planned change. When a stretch ends with nothing after it, the light goes back to what it showed before.

@@ -111,6 +111,38 @@
   </section>
 
   <section id="day" aria-labelledby="dayTitle">
+    <div id="tools" role="group" aria-label="Timeline tools">
+      <button id="paintBtn" type="button" title="Plan this day: paint statuses on it (\)" aria-label="Plan this day" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.2L16.4 4.4a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.2 19 4 20zM14.4 6.4l3.2 3.2"/></svg></button>
+      <div id="toolRow">
+      <div id="dayButtons" class="buttons">
+        <button id="workdayBtn" class="btn quiet" type="button" aria-pressed="true">Workday</button>
+        <button id="expand" class="btn quiet" type="button" aria-expanded="false" aria-controls="strip">Expand</button>
+        <button id="clearDay" class="btn quiet" type="button" hidden>Clear today</button>
+        <button id="focusBtn" class="btn quiet" type="button">Focus</button>
+      </div>
+      <div id="paintButtons" class="buttons" hidden>
+        <button id="paintDone" class="btn quiet main" type="button" title="Done (Esc)">Done</button>
+        <button id="eraser" class="btn quiet" type="button" title="Erase (Backspace)" aria-pressed="false">Erase</button>
+        <button id="undoPaint" class="btn quiet" type="button" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3"/></svg></button>
+        <button id="redoPaint" class="btn quiet" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3"/></svg></button>
+        <button id="clearPlan" class="btn quiet" type="button">Clear</button>
+        <button id="copyPlan" class="btn quiet" type="button">Copy link</button>
+      </div>
+      <div id="paintTimes" class="buttons" role="group" aria-label="Paint by time" hidden>
+        <select id="paintFrom" aria-label="From"></select>
+        to <select id="paintTo" aria-label="To"></select>
+        <button id="paintRange" class="btn quiet" type="button">Paint</button>
+      </div>
+      <div id="bufferTip" class="buttons" hidden>
+        <span>Add 10 busy minutes:</span>
+        <button class="btn quiet" type="button" value="before">Before</button>
+        <button class="btn quiet" type="button" value="after">After</button>
+        <button class="btn quiet" type="button" value="both">Both</button>
+      </div>
+      </div>
+    </div>
+    <div id="sheet">
+    <div id="rail">
     <div id="date">
     <h2 id="dayTitle" aria-live="polite">
       <span id="dateWeekday"></span>
@@ -120,45 +152,22 @@
     </h2>
     <input type="date" id="dayInput" tabindex="-1" aria-hidden="true">
     <button id="pickDay" type="button" title="Choose a day" aria-label="Choose a day"></button>
-    <button id="paintBtn" type="button" title="Plan this day: paint statuses on it" aria-label="Plan this day" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.2L16.4 4.4a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.2 19 4 20zM14.4 6.4l3.2 3.2"/></svg></button>
     <div class="day-nav">
       <button id="nowBtn" class="btn quiet" type="button" title="Go to the current time">Now</button>
       <button id="prevDay" class="day-step" type="button" title="Day before" aria-label="Day before"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="M6.2 1.5 1.8 6l4.4 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button id="nextDay" class="day-step" type="button" title="Day after" aria-label="Day after"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="M1.8 1.5 6.2 6l-4.4 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     </div>
+    </div>
     <div id="scroller" aria-hidden="true" hidden><span id="scrollNow"></span><span id="thumb"></span></div>
     <div id="strip" tabindex="0" role="region" aria-label="Timeline, totals are listed below"><div id="blocks" aria-hidden="true"></div></div>
     <div id="tip" aria-hidden="true" hidden><span id="tipTime"></span> <span id="tipName"></span></div>
     <div class="under">
-      <div id="dayButtons" class="buttons">
-        <button id="workdayBtn" class="btn quiet" type="button" aria-pressed="true">Workday</button>
-        <button id="expand" class="btn quiet" type="button" aria-expanded="false" aria-controls="strip">Expand</button>
-        <button id="clearDay" class="btn quiet" type="button" hidden>Clear today</button>
-        <button id="focusBtn" class="btn quiet" type="button">Focus</button>
-      </div>
-      <div id="paintButtons" class="buttons" hidden>
-        <button id="paintDone" class="btn quiet main" type="button">Done</button>
-        <button id="eraser" class="btn quiet" type="button" aria-pressed="false">Erase</button>
-        <button id="undoPaint" class="btn quiet" type="button">Undo</button>
-        <button id="clearPlan" class="btn quiet" type="button">Clear plan</button>
-        <button id="copyPlan" class="btn quiet" type="button">Copy link</button>
-      </div>
       <p id="read" role="status"></p>
-      <div id="paintTimes" class="buttons" role="group" aria-label="Paint by time" hidden>
-        <label>From <select id="paintFrom"></select></label>
-        <label>to <select id="paintTo"></select></label>
-        <button id="paintRange" class="btn quiet" type="button">Paint</button>
-      </div>
-      <div id="bufferTip" class="buttons" hidden>
-        <span>Add 10 busy minutes around the meeting?</span>
-        <button class="btn quiet" type="button" value="before">Before</button>
-        <button class="btn quiet" type="button" value="after">After</button>
-        <button class="btn quiet" type="button" value="both">Both</button>
-      </div>
     </div>
     <div id="wheel" aria-hidden="true" hidden><svg viewBox="-80 -80 160 160"></svg><p><span id="wheelName"></span><b id="wheelTime"></b><span id="wheelShare"></span></p></div>
     <ul id="totals"></ul>
+    </div>
   </section>
 </main>
 

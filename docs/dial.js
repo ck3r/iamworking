@@ -144,8 +144,9 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
     const w = stage.clientWidth;
     if (!w) return;
     R = Math.max(w < 640 ? w * .3 : 120, Math.min(250, w * .27));
-    // On the page's left margin (see app.css), or as far in as the time in the middle needs.
-    X = Math.round(Math.max(20, Math.min(64, window.innerWidth * .05), R * .2 + 12));
+    // The time in the middle starts on the page's left margin (--pad in app.css), right above the date:
+    // half the digits' width in from it, less the blank space a numeral has on its left.
+    X = Math.max(20, Math.min(64, document.documentElement.clientWidth * .05)) + R * (.2023 - .018);
     // The current name is enlarged, and the longest one must still fit.
     grow = w < 640 ? Math.max(.25, Math.min(.4, .25 + (w - 320) * .003)) : 1;
     most = w < 640 ? 7 : 9;
