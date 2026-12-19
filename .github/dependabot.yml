@@ -1,0 +1,7 @@
+# Offers a pull request when a pinned GitHub Action has a new version. The project has no other dependencies.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

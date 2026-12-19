@@ -189,7 +189,10 @@ Open **Preferences → Setup** and tick the box under **Claude outages** to have
 - After changing any file in `docs/`, bump `CACHE` in `sw.js` (for example `status-light-v7`) so installed copies drop their old files.
 
 ### Security and privacy
-- **Nothing leaves your computer** except the commands to your light and, only if you turn it on, a request to status.claude.com, sent without cookies or referrer.
+- **Your statuses stay on your computer.** There are no accounts, cookies or analytics. The web host (GitHub) sees visits like any other host would, including the word in a status link the first time a browser opens the site. After that the service worker keeps the word off the network. status.claude.com is asked only if you turn that on, without cookies or referrer.
+- **You can delete it all:** Preferences → Setup → Privacy. The [privacy page](https://iamwork.ing/privacy/) lists what's saved and what's sent; `tests/security.test.mjs` fails if a new saved setting isn't accounted for.
+- **Guardrails:** the same tests fail if a page loosens its security policy, loads something from another site, builds HTML from text, or if the extension asks for more permissions. GitHub Actions are pinned to exact versions.
+- **Report a problem:** see [SECURITY.md](./SECURITY.md).
 - **Locked-down page:** a strict Content Security Policy allows only the app's own files and status.claude.com, and Trusted Types blocks building HTML or script from text. There are no third-party scripts, fonts, analytics or trackers.
 - **Only valid light commands are sent.** Every command is checked against the light's format (`#RRGGBB` or a short `B#…` blink sequence) before writing, including ones from links and from saved settings. `?s=` text is capped and only ever shown as plain text.
 - **No clickjacking:** the app refuses to run inside another site's frame.

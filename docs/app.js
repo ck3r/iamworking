@@ -45,7 +45,7 @@ const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d) { try { const v = localStorage.getItem('statuslight.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('statuslight.' + k, JSON.stringify(v)); } catch { /* storage full or blocked */ } },
+  set(k, v) { if (this.deleted) return; try { localStorage.setItem('statuslight.' + k, JSON.stringify(v)); } catch { /* storage full or blocked */ } },
 };
 
 // Build an element without HTML strings: h(doc, 'span', { className: 'x' }, 'text', child)
@@ -403,6 +403,15 @@ async function findLight(p) {
     if (p === port) pulse();
   }
 }
+// Everything this page has saved, and its permission to use the lights. Then it starts afresh.
+async function deleteEverything() {
+  store.deleted = true;                      // nothing is saved again on the way out
+  for (const k of Object.keys(localStorage)) if (k.startsWith('statuslight.')) localStorage.removeItem(k);
+  await queue;
+  for (const p of lights) { try { if (p.forget) await p.forget(); } catch (e) { log('error: ' + e.message); } }
+  location.replace(location.pathname);
+}
+
 // Take back the browser's permission for a light. It keeps showing what it shows now.
 async function removeLight(p) {
   const label = lightLabel(p);
@@ -1585,7 +1594,7 @@ function buildPrefs() {
 const PARTS = {
   preferences: ['tabGeneral'], appearance: ['tabGeneral', 'partAppearance'], clock: ['tabGeneral', 'partClock'], workday: ['tabGeneral', 'partWorkday'],
   statuses: ['tabStatuses'], lights: ['tabLights'],
-  setup: ['tabSetup'], shortcuts: ['tabSetup', 'partShortcuts'], install: ['tabSetup', 'partInstall'], outages: ['tabSetup', 'partOutages'], activity: ['tabSetup', 'partActivity'],
+  setup: ['tabSetup'], shortcuts: ['tabSetup', 'partShortcuts'], install: ['tabSetup', 'partInstall'], outages: ['tabSetup', 'partOutages'], privacy: ['tabSetup', 'partPrivacy'], activity: ['tabSetup', 'partActivity'],
 };
 // The word leaves the address once it's read, so a reload doesn't open the same part again.
 function openLink(hash) {
@@ -1662,6 +1671,10 @@ function build() {
 
   document.addEventListener('keydown', onKey);
 
+  $('deleteAll').addEventListener('click', e => {
+    if (e.target.textContent.startsWith('Delete everything')) e.target.textContent = "Really delete? It can't be undone"; else deleteEverything();
+  });
+  $('deleteAll').addEventListener('blur', e => { e.target.textContent = 'Delete everything saved here'; });
   $('watch').checked = store.get('watch', false) === true;
   $('watch').addEventListener('change', e => setWatch(e.target.checked));
 

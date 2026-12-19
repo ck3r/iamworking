@@ -1,0 +1,5 @@
+Contact: https://github.com/ck3r/iamworking/security/advisories/new
+Policy: https://github.com/ck3r/iamworking/blob/main/SECURITY.md
+Canonical: https://iamwork.ing/.well-known/security.txt
+Preferred-Languages: en
+Expires: 2027-12-01T00:00:00Z

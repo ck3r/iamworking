@@ -62,4 +62,5 @@ Commands and links take the same words:
 
 - [Local helper](https://github.com/ck3r/iamworking/blob/main/helper/README.md): every command, and a local web address for tools that can't run one
 - [Claude Code light](https://github.com/ck3r/iamworking/blob/main/claude/README.md): ready-made hooks
+- [Privacy and security](https://iamwork.ing/privacy/): what's saved, what's sent, and how to delete it
 - [Source code](https://github.com/ck3r/iamworking)

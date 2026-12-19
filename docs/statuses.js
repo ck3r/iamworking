@@ -14,7 +14,7 @@ const plain = s => String(s ?? '').slice(0, MAX_INPUT).trim().toLowerCase().repl
 const tidy = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 // A command is one word, so it works as a link: "/On air" becomes "on-air".
 export const toWord = s => plain(s).replace(/ /g, '-').replace(/[^\p{L}\p{N}-]/gu, '').replace(/^-+|-+$/g, '');
-const PAGES = new Set(['agents', 'delivery', 'integrations']);   // links that already open a page of the site
+const PAGES = new Set(['agents', 'delivery', 'privacy', 'integrations']);   // links that already open a page of the site
 const TAKEN = new Set(STATUSES.flatMap(s => [s.id, s.name, ...s.also].map(plain)));
 
 // A status you add is one color, solid or blinking like Do not disturb. Black would be Off.

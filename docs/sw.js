@@ -2,12 +2,13 @@
 // Pages and files are fetched fresh when online (so updates show up right away) and
 // served from the cache when offline. Only this site's own files are ever cached;
 // status.claude.com and anything else cross-origin is left alone.
-const CACHE = 'status-light-v17';
+const CACHE = 'status-light-v18';
 const FILES = [
   './',
   './index.html',
   './agents/',
   './delivery/',
+  './privacy/',
   './app.js',
   './core.js',
   './colors.js',
@@ -23,6 +24,7 @@ const FILES = [
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
 ];
+const PAGES = FILES.map(f => /^\.\/(\w+)\/$/.exec(f)?.[1]).filter(Boolean);
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
@@ -42,12 +44,21 @@ self.addEventListener('fetch', e => {
   // Only this app's own folder: on a shared host (like username.github.io) other
   // sites live on the same origin, and their files must not end up in this cache.
   if (req.method !== 'GET' || !req.url.startsWith(self.registration.scope)) return;
-  // Pages are stored under their path only, so ?s=dnd links work offline too.
-  const key = req.mode === 'navigate' ? new Request(url.origin + url.pathname) : req;
+  // Pages are asked for and stored under their path only: which status a ?s=dnd link sets is
+  // nobody else's business, so it isn't sent to the web host, and the links work offline too.
+  const page = req.mode === 'navigate';
+  const key = page ? new Request(url.origin + url.pathname, { redirect: 'manual' }) : req;
+  // Short links (/dnd) have no page of their own, so they're sent on from here (on a first visit, 404.html does it).
+  const home = self.registration.scope;
+  const word = page && /^([^/.]{1,200})\/?$/.exec(url.href.slice(home.length).split(/[?#]/)[0]);
+  if (word && !PAGES.includes(word[1])) {
+    e.respondWith(Response.redirect(`${home}?s=${word[1]}${url.search && '&' + url.search.slice(1)}`));
+    return;
+  }
   e.respondWith(
     // GitHub Pages lets browsers reuse a file for 10 minutes. Ask every time instead, or an update
     // could mix new files with old ones. Unchanged files aren't downloaded again.
-    fetch(req, { cache: 'no-cache' })
+    fetch(key, { cache: 'no-cache' })
       .then(res => {
         if (res.ok && res.type === 'basic') {
           const copy = res.clone();
@@ -57,11 +68,7 @@ self.addEventListener('fetch', e => {
       })
       .catch(async () => {
         const hit = await caches.match(key, { ignoreSearch: true });
-        if (hit || req.mode !== 'navigate') return hit || Response.error();
-        // Short links (/dnd) have no page of their own. Online, 404.html sends them on.
-        const home = self.registration.scope;
-        const word = url.href.slice(home.length).split(/[?#]/)[0].replace(/\/$/, '');
-        if (/^[^/.]+$/.test(word)) return Response.redirect(home + '?s=' + word);
+        if (hit || !page) return hit || Response.error();
         return caches.match('./');
       })
   );

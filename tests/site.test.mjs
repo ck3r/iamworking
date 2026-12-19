@@ -10,7 +10,7 @@ const url = f => new URL(`../docs/${f}`, import.meta.url);
 const read = f => readFileSync(url(f), 'utf8').replace(/\r\n/g, '\n');
 const meta = (html, name) => html.match(new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)"`))?.[1];
 
-for (const [file, address] of [['index.html', ''], ['agents/index.html', 'agents/'], ['delivery/index.html', 'delivery/']]) {
+for (const [file, address] of [['index.html', ''], ['agents/index.html', 'agents/'], ['delivery/index.html', 'delivery/'], ['privacy/index.html', 'privacy/']]) {
   test(`${file} has a complete share preview`, () => {
     const html = read(file);
     assert.ok(html.match(/<title>(.*)<\/title>/)[1].length <= 60);
@@ -38,7 +38,7 @@ test('every command and word given to agents works', () => {
   for (const w of [...said, ...words]) assert.ok(resolveCommand(w), w);
 });
 test("a status can't take the link of a page on the site", () => {
-  for (const page of ['agents', 'delivery']) {
+  for (const page of ['agents', 'delivery', 'privacy']) {
     assert.match(wordProblem(null, `/${page}`), /page/);
     assert.ok(existsSync(url(`${page}/index.html`)));
   }

@@ -346,7 +346,9 @@ dialog .hint { margin: -8px 0 16px 88px; font-size: var(--text-s); overflow-wrap
 .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #editMark { --s: 26px; }
 #editSwatches { display: contents; }
-#editSwatches .mark { --s: 18px; padding: 0; }
+#editSwatches .mark { --s: 18px; padding: 0; position: relative; }
+#editSwatches .mark::after { content: ''; position: absolute; inset: -4px; }   /* easier to hit than it looks */
+#deleteAll + .note { margin-top: 12px; }
 #editSwatches .mark:not(.ring) { border: 0; }
 #editSwatches [aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 2px; }
 .problem { min-height: 1.45em; color: var(--bad); }
@@ -410,4 +412,6 @@ code { font: var(--text-s) var(--mono); background: var(--ground); border: 1px s
   #order li { gap: 8px; }
   #order .key { width: 5.6em; padding-inline: 5px; }
 }
+/* Nothing on the dial fades for someone who has asked their system for more contrast. */
+@media (prefers-contrast: more) { :root { --dim: .75; } #dial .opt, #dial kbd { opacity: 1 !important; } #ampm span { color: var(--soft-ink); } }
 @media (prefers-reduced-motion: reduce) { #disc, #dot, .slider::before, #prefs .check input { transition: none; } .opt.fill .name, .opt.quick .name { animation: none; background-position: 0 0; } }

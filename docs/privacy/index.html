@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy and security · iamwork.ing</title>
+<meta name="description" content="No accounts, cookies, ads or tracking. Your statuses and plans stay in your browser. Here's what's saved, what's sent, and how to delete it.">
+<link rel="canonical" href="https://iamwork.ing/privacy/">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="Plain text for AI agents">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="iamwork.ing">
+<meta property="og:url" content="https://iamwork.ing/privacy/">
+<meta property="og:title" content="Privacy and security">
+<meta property="og:description" content="No accounts, cookies, ads or tracking. Your statuses and plans stay in your browser.">
+<meta property="og:image" content="https://iamwork.ing/media/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A dial with a big green light, set to Available. Around it: Do not disturb, Busy, In a meeting and Away.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#e6e9eb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15181b" media="(prefers-color-scheme: dark)">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <nav class="crumbs" aria-label="Site">
+    <ol>
+      <li><a class="home" href="/">iamwork.ing</a></li>
+      <li aria-current="page">privacy</li>
+    </ol>
+  </nav>
+</header>
+<main class="plain page">
+  <h1>Privacy and security</h1>
+  <p>There are no accounts, cookies, ads, analytics or trackers. Your statuses and plans stay on your computer, and I never see them.</p>
+
+  <h2 id="saved">What's saved in your browser</h2>
+  <ul>
+    <li>Your current status, and the statuses you add.</li>
+    <li>Today's timeline. The page ignores earlier days, and removes them the next time your status changes.</li>
+    <li>Days you plan, up to 60 days ahead. Past ones are removed the next time you change a plan.</li>
+    <li>The names you give your lights, and the last status of each.</li>
+    <li>Your settings: theme, keys, workday, clock and time zone.</li>
+    <li>A copy of this site's own files, so it works offline.</li>
+  </ul>
+  <p>It's all in this browser on this computer. Anyone who can use your browser profile can see it.</p>
+
+  <h2 id="sent">What's sent, and to whom</h2>
+  <ul>
+    <li><b>GitHub</b> hosts this site. Like any web host, it sees your internet address, your browser type and which page you asked for, and <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">it logs visitors' addresses</a> for security. I don't get those logs.</li>
+    <li><b>Status links</b> such as <code>iamwork.ing/dnd</code> have the status in the address. The first time you open this site in a browser, GitHub sees that word. After that, the browser normally handles it without sending it.</li>
+    <li><b>Plan links</b> hold the plan after the <code>#</code>, which browsers don't send to websites. Anyone you give the link to can read the plan.</li>
+    <li><b>status.claude.com</b> is asked every 5 minutes, only if you turn on Claude outages. It sees your internet address, but not your status.</li>
+  </ul>
+
+  <h2 id="programs">The extension and the helper</h2>
+  <ul>
+    <li><b>The extension</b> keeps your status in the browser, and contacts only status.claude.com, only if you turn that on. It can't read the pages you visit.</li>
+    <li><b>The helper</b> keeps its settings, the last status and a secret token in a folder named <code>.iamworking</code> in your home folder. It never uses the internet. If you start its local web address, only your own computer can reach it, and every request needs the token.</li>
+  </ul>
+
+  <h2 id="delete">Delete it</h2>
+  <ul>
+    <li><b>This site:</b> open <a href="/#privacy">Preferences → Setup → Privacy</a> and click <b>Delete everything saved here</b>. To remove the offline copy too, clear this site's data in your browser's settings.</li>
+    <li><b>The extension:</b> remove it from your browser.</li>
+    <li><b>The helper:</b> delete the <code>.iamworking</code> folder.</li>
+  </ul>
+
+  <h2 id="security">How it's protected</h2>
+  <ul>
+    <li>The page runs only its own code. The browser blocks scripts from anywhere else, and connections to anywhere but this site and status.claude.com.</li>
+    <li>It can only use a light you pick, and only after you allow it.</li>
+    <li>It checks every command before sending it. A link can change your light's color, but nothing else.</li>
+    <li>It won't run inside another website.</li>
+    <li>Automatic checks fail if a change loosens these rules.</li>
+  </ul>
+
+  <h2 id="report">Report a problem</h2>
+  <p>Found a security problem? <a href="https://github.com/ck3r/iamworking/security/advisories/new">Report it privately on GitHub</a>, and please don't post the details publicly until it's fixed. For anything else, including privacy questions, <a href="https://github.com/ck3r/iamworking/issues">open an issue</a>. Issues are public.</p>
+
+  <p class="links"><a href="/">Open the light</a> <a href="/delivery/">Ways to set it</a> <a href="https://github.com/ck3r/iamworking">Code</a></p>
+  <p class="note">Last updated December 19, 2026. <a href="https://github.com/ck3r/iamworking/commits/main/docs/privacy/index.html">Every change is public</a>. Made by <a href="https://ck3r.dev">ck3r</a>.</p>
+</main>
+</body>
+</html>
