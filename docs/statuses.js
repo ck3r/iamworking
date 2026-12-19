@@ -85,6 +85,13 @@ function clean(saved) {
   return { mine, order, keys };
 }
 
+// The word in a link that shows `status` to other people, or null when no link can. One you added is only
+// known in this browser, so its link is its color, and links have no way to write a blinking color.
+export function shareWord(status) {
+  if (STATUSES.some(s => s.id === status.id)) return status.id;
+  return HEX_RE.test(status.cmd) ? status.cmd.slice(1).toLowerCase() : null;
+}
+
 // Every status in order, with its key ('' for none).
 export function listStatuses(saved) {
   const { mine, order, keys } = clean(saved);

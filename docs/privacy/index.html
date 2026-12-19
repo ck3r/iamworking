@@ -30,11 +30,20 @@
 <header>
   <nav class="crumbs" aria-label="Site">
     <ol>
-      <li><a class="home" href="/">iamwork.ing</a></li>
+      <li><button class="home" type="button" popovertarget="siteNav" title="Pages">iamwork.ing</button></li>
       <li aria-current="page">privacy</li>
     </ol>
   </nav>
 </header>
+<nav id="siteNav" popover aria-label="Pages">
+  <div class="top"><span class="home">iamwork.ing</span><button class="btn quiet" type="button" popovertarget="siteNav" popovertargetaction="hide">Close</button></div>
+  <ul>
+    <li><a href="/" autofocus>Status light</a></li>
+    <li><a href="/delivery/">Ways to set it</a></li>
+    <li><a href="/agents/">For AI agents</a></li>
+    <li><a aria-current="page">Privacy</a></li>
+  </ul>
+</nav>
 <main class="plain page">
   <h1>Privacy and security</h1>
   <p>There are no accounts, cookies, ads, analytics or trackers. Your statuses and plans stay on your computer, and I never see them.</p>

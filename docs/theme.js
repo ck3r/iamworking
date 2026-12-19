@@ -13,3 +13,5 @@
   };
   globalThis.applyTheme();
 }
+// Coming back to a page with the Back button shouldn't find its pages pane still open.
+addEventListener('pagehide', () => document.getElementById('siteNav')?.hidePopover?.());

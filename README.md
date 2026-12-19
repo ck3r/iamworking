@@ -137,7 +137,7 @@ Click **Pop out**, beside **Colors**, to get a small window that stays on top of
 ### From the address bar or a link
 Any link to the page with `?s=` sets the light, for example `https://iamwork.ing/?s=dnd`. The page sets the status, then tidies the address back to plain `iamwork.ing/` so a reload doesn't repeat it.
 
-There's a short form too: `iamwork.ing/dnd`, `iamwork.ing/brb` or `iamwork.ing/orange`. Built-in statuses show their own picture when you share the short form. Opening one sets the light of whoever opens it, not yours.
+There's a short form too: `iamwork.ing/dnd`, `iamwork.ing/brb` or `iamwork.ing/orange`. Built-in statuses show their own picture when you share the short form. **Share**, at the top right, copies the link for your current status. Opening one sets the light of whoever opens it, not yours.
 
 **Set up the `status` shortcut (once).** This lets you type `status dnd` in the address bar from any tab:
 1. Open your browser's search engine settings:

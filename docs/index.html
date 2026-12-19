@@ -58,7 +58,7 @@
     <ol>
       <li>
         <button id="lightBtn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="lightMenu"><span id="dot"></span></button>
-        <h1>iamwork.ing</h1>
+        <h1><button class="home" type="button" popovertarget="siteNav" title="Pages">iamwork.ing</button></h1>
       </li>
       <li>
         <button id="crumb" class="crumb" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="crumbMenu">
@@ -73,9 +73,20 @@
   <span id="conn" class="visually-hidden" role="status">No light connected</span>
   <div class="lights">
     <button id="connectBtn" class="btn" type="button" hidden>Connect light</button>
+    <button id="shareBtn" class="btn" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="shareMenu">Share</button>
     <button id="prefsBtn" class="btn icon" type="button" title="Preferences" aria-label="Preferences"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="10" r="3.2"/><path d="M6.4 18.6c1.3-2.2 3.3-3.4 5.6-3.4s4.3 1.2 5.6 3.4"/></svg></button>
+    <ul id="shareMenu" class="crumb-menu" hidden></ul>
   </div>
 </header>
+<nav id="siteNav" popover aria-label="Pages">
+  <div class="top"><span class="home">iamwork.ing</span><button class="btn quiet" type="button" popovertarget="siteNav" popovertargetaction="hide">Close</button></div>
+  <ul>
+    <li><a aria-current="page">Status light</a></li>
+    <li><a href="delivery/" autofocus>Ways to set it</a></li>
+    <li><a href="agents/">For AI agents</a></li>
+    <li><a href="privacy/">Privacy</a></li>
+  </ul>
+</nav>
 
 <main>
   <noscript><p class="banner bad">This page needs JavaScript to talk to the light.</p></noscript>

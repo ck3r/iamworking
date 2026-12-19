@@ -1,10 +1,10 @@
 // Tests for your own statuses, their order and their keys (docs/statuses.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import { shareWord,
   listStatuses, saveStatus, removeStatus, setKey, setOrder, resetBuiltIns, nameProblem, wordProblem, toWord, findOwn, freeKey, isOwnCmd,
 } from '../docs/statuses.js';
-import { STATUSES } from '../docs/core.js';
+import { STATUSES, resolveCommand } from '../docs/core.js';
 
 const ids = saved => listStatuses(saved).map(s => s.id);
 const key = (saved, id) => listStatuses(saved).find(s => s.id === id).key;
@@ -100,4 +100,10 @@ test('only one solid or blinking color can be saved', () => {
   for (const bad of ['#000000', 'B#000000-0600#000000-0200', 'P', 'B#FF0000-0001#000000-0001', '#12345', '', null, 'B#FF0000-0600#000000-0200\nP']) {
     assert.ok(!isOwnCmd(bad), String(bad));
   }
+});
+
+test('a shared link works for other people', () => {
+  for (const s of STATUSES) assert.equal(resolveCommand(shareWord(s)).id, s.id);
+  assert.equal(resolveCommand(shareWord({ id: 'my-12345678', name: 'On air', cmd: '#FF8800' })).cmd, '#FF8800');
+  assert.equal(shareWord({ id: 'my-12345678', name: 'On air', cmd: 'B#FF8800-0600#000000-0200' }), null);
 });

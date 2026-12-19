@@ -53,6 +53,22 @@ header.stuck { border-bottom-color: var(--line); }
 .crumbs ol li:first-child { flex: none; }
 .crumbs ol li + li::before { content: ''; flex: none; width: 1px; height: 1.3em; margin: 0 1.1ch; background: var(--soft-ink); transform: rotate(20deg); }
 .crumbs h1 { font: inherit; font-size: var(--text-l); font-weight: 600; }
+/* The site's name opens a pane with its pages. The browser itself opens and closes it, so it needs no script. */
+button.home { height: 36px; padding: 0 8px; margin: 0 -8px; border: 0; background: none; }
+.home { font-size: var(--text-l); font-weight: 600; }
+button.home:hover { text-decoration: underline dotted; text-underline-offset: 4px; }
+button.home:focus-visible { outline-offset: 0; border-radius: var(--round); }
+#siteNav { position: fixed; inset: 0 auto 0 0; width: min(288px, 85vw); height: auto; max-height: none; margin: 0; padding: env(titlebar-area-height, 0px) 0 24px; overflow-y: auto; border: 0; border-right: 1px solid var(--line); background: var(--raised); color: var(--ink); translate: -100%; transition: translate var(--fast) ease-out, display var(--fast) allow-discrete, overlay var(--fast) allow-discrete; }
+#siteNav:popover-open { translate: 0; }
+@starting-style { #siteNav:popover-open { translate: -100%; } }
+#siteNav::backdrop { background: rgb(0 0 0 / .5); }
+#siteNav .top { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px 8px 24px; }
+#siteNav ul { margin: 0; padding: 0 12px; list-style: none; }
+#siteNav a { display: block; padding: 10px 12px; border-radius: var(--round); color: var(--ink); text-decoration: none; }
+#siteNav a[aria-current] { background: var(--line); font-weight: 600; }
+#siteNav a[href]:hover { background: var(--ink); color: var(--ground); }
+#siteNav a:focus-visible { outline-offset: -3px; }
+@supports not selector(:popover-open) { #siteNav { display: none; } }   /* older browsers still have the links at the foot of the page */
 /* The logo is the light: a dot in its color, blinking in time with it. Unlit, it's a rim. */
 /* The bar's buttons reach past what they show, so they're easy to hit; the margins take that space back. */
 #lightBtn { display: flex; align-items: center; height: 36px; padding: 0 11px; margin: 0 calc(1ch - 11px) 0 -11px; border: 0; background: none; }
@@ -73,9 +89,12 @@ header > .lights .btn:focus-visible, #lightBtn:focus-visible, .crumb:focus-visib
 .crumb-menu .gap { width: 12px; flex: none; }
 .crumb-menu .rule { height: 0; margin: 6px 9px; border-top: 1px solid var(--line); }
 .crumb-menu .note { padding: 6px 9px 6px calc(9px + 12px + 1ch); color: var(--soft-ink); }
+#shareMenu { left: auto; right: 0; width: 17rem; white-space: normal; }
+#shareMenu .link { display: flex; align-items: center; gap: 1ch; padding: 6px 9px; font-weight: 600; overflow-wrap: anywhere; }
 .crumb-menu .peek { margin-left: auto; padding-left: 3ch; color: var(--soft-ink); }
 /* The light in use is highlighted. Clicking it turns it off or on, which it says when pointed at. */
 .crumb-menu [aria-current=true]:enabled { background: var(--line); font-weight: 600; }
+@media (min-width: 481px) { .crumb-menu .narrow { display: none; } }
 .crumb-menu .does, .crumb-menu button:is(:hover, :focus-visible):has(.does) .peek:not(.does) { display: none; }
 .crumb-menu button:is(:hover, :focus-visible) .does { display: inline; }
 /* The status you're already on is greyed out: there's nothing to pick. */
@@ -83,7 +102,7 @@ header > .lights .btn:focus-visible, #lightBtn:focus-visible, .crumb:focus-visib
 .crumb-menu button:enabled:hover, .crumb-menu button:enabled:hover .peek { background: var(--ink); color: var(--ground); }
 .crumb-menu button:focus-visible { outline-offset: -3px; }
 h1 { font-size: var(--text-xl); font-weight: 600; }
-.lights { display: flex; flex: none; align-items: center; gap: 4px; white-space: nowrap; }
+.lights { position: relative; align-self: stretch; display: flex; flex: none; align-items: center; gap: 4px; white-space: nowrap; }
 .lights .btn { min-height: 36px; padding: 0 8px; border: 0; color: var(--soft-ink); font-size: var(--text-m); text-transform: lowercase; }
 .lights #prefsBtn { padding: 6px; margin-right: -8px; }   /* the ring, not its box, ends on the page's margin */
 .icon svg { display: block; width: 24px; height: 24px; }
@@ -362,7 +381,7 @@ code { font: var(--text-s) var(--mono); background: var(--ground); border: 1px s
 
 /* a page to read, such as /agents */
 .page { max-width: 640px; margin-top: 32px; padding: 0 var(--pad) 48px; }
-.page h1, .home { font-weight: 600; }
+.page h1 { font-weight: 600; }
 .page h2 { margin: 32px 0 8px; }
 .page p { margin: 0 0 12px; }
 .page ol, .page ul { margin: 0 0 12px; padding-left: 20px; }
@@ -373,20 +392,23 @@ code { font: var(--text-s) var(--mono); background: var(--ground); border: 1px s
 .page pre { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--round); background: var(--raised); white-space: pre-wrap; overflow-wrap: anywhere; }
 .page pre code { padding: 0; border: 0; background: none; }
 .cmds th { padding: 0 12px 6px 0; font-weight: 400; text-align: left; color: var(--soft-ink); }
-.home { text-decoration: none; }
 /* plain pages: the "not found" page, and what shows when another site frames the app */
 .plain { max-width: 560px; margin: 60px auto; padding: 0 20px; }
 .plain h1 { margin-bottom: 8px; }
 
 /* On a phone the site's name makes room for the status: the dot, then the status, then the buttons. */
 @media (max-width: 480px) {
-  .crumbs h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  header { gap: 1ch; }
+  #shareBtn { padding: 0 6px; }
+  .lights { gap: 0; }
+  .crumbs h1:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #lightBtn { margin-right: calc(.6ch - 11px); }
 }
+@media (max-width: 360px) { .lights .btn { font-size: var(--text-s); } #shareBtn { padding: 0 4px; } }
 /* In an installed app with its title bar hidden, this bar takes its place, clear of the window's own buttons. */
 @media (display-mode: window-controls-overlay) {
   header { padding-left: max(var(--pad), env(titlebar-area-x, 0px)); padding-right: max(var(--pad), calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px)); -webkit-app-region: drag; app-region: drag; }
-  header button, .crumb-menu, dialog, #pane { -webkit-app-region: no-drag; app-region: no-drag; }
+  header button, .crumb-menu, dialog, #pane, #siteNav { -webkit-app-region: no-drag; app-region: no-drag; }
 }
 @media (max-width: 640px) {
   #stage { margin-top: clamp(0px, (100svh - 700px) * .3, 64px); }   /* air above the dial, on a screen with room for it */
@@ -417,4 +439,4 @@ code { font: var(--text-s) var(--mono); background: var(--ground); border: 1px s
 }
 /* Nothing on the dial fades for someone who has asked their system for more contrast. */
 @media (prefers-contrast: more) { :root { --dim: .75; } #dial .opt, #dial kbd { opacity: 1 !important; } #ampm span { color: var(--soft-ink); } }
-@media (prefers-reduced-motion: reduce) { #disc, #dot, .slider::before, #prefs .check input { transition: none; } .opt.fill .name, .opt.quick .name { animation: none; background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { #siteNav, #disc, #dot, .slider::before, #prefs .check input { transition: none; } .opt.fill .name, .opt.quick .name { animation: none; background-position: 0 0; } }

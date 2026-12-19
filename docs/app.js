@@ -6,7 +6,7 @@ import {
   resolveCommand, drawLight, writeToPort, fetchClaudeStatus,
 } from './core.js';
 import {
-  KEYS, listStatuses, saveStatus, removeStatus, setKey, setOrder, resetBuiltIns, nameProblem, wordProblem, toWord, findOwn, freeKey, isOwn, isOwnCmd,
+  KEYS, listStatuses, saveStatus, removeStatus, setKey, setOrder, resetBuiltIns, nameProblem, wordProblem, toWord, findOwn, freeKey, isOwn, isOwnCmd, shareWord,
 } from './statuses.js';
 import { COLORS, colorStatus, blinks, paintMark, screen } from './colors.js';
 import { frameAt, steadyColor } from './pulse.js';
@@ -318,10 +318,14 @@ function renderLights() {
     current: p === port, does: p === port ? (isOff() ? 'turn on' : 'turn off') : '', peek: statusOf.has(p) ? crumbWord(statusOf.get(p).now) : '',
     mark: paintMark(h(document, 'span'), statusOf.has(p) ? statusOf.get(p).now.cmd : null),
   }));
+  // On a phone the site's name is hidden, so its pages are reached from here.
+  const pages = row('site pages', () => $('siteNav').showPopover());
+  pages.className = 'narrow';
   $('lightMenu').replaceChildren(
     ...(paired.length ? paired : [h(document, 'li', { className: 'note' }, connState.text.toLowerCase())]),
     ...(canConnect && !lights.length ? [row('connect light', addLight)] : []),
     rule(),
+    pages,
     row('manage', () => openLink('lights')));
   $('lightBtn').setAttribute('aria-label', `Light menu. ${connState.text}`);
   $('lightBtn').title = connState.text;
@@ -544,24 +548,51 @@ function renderCrumb(want) {
     if (b.disabled) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
   }
 }
-// The bar's two menus. Each opens just below the bar with its rows straight under what opened it.
+// The bar's menus. Each opens just below the bar, the first two with their rows straight under what opened them.
 const MENUS = {
   light: { button: 'lightBtn', menu: 'lightMenu', from: 'dot', to: 'li:last-child button > :first-child' },
   status: { button: 'crumb', menu: 'crumbMenu', from: 'crumbName', to: '.name' },
+  share: { button: 'shareBtn', menu: 'shareMenu', fill: fillShareMenu },
 };
 function openMenu(which, open, moveFocus = false) {
   const button = $(MENUS[which].button), menu = $(MENUS[which].menu);
   if (open === !menu.hidden) return;
   if (open) for (const other of Object.keys(MENUS)) if (other !== which) openMenu(other, false);
+  if (open) MENUS[which].fill?.();
   menu.hidden = !open;
   button.setAttribute('aria-expanded', String(open));
   if (!open) { if (moveFocus) button.focus(); return; }
-  menu.style.left = '0px';
-  const nav = menu.parentElement.getBoundingClientRect();
-  const left = $(MENUS[which].from).getBoundingClientRect().left - menu.querySelector(MENUS[which].to).getBoundingClientRect().left;
-  const room = document.documentElement.clientWidth - nav.left - menu.offsetWidth - 12;
-  menu.style.left = `${Math.round(Math.min(left, room))}px`;
+  if (MENUS[which].from) {
+    menu.style.left = '0px';
+    const nav = menu.parentElement.getBoundingClientRect();
+    const left = $(MENUS[which].from).getBoundingClientRect().left - menu.querySelector(MENUS[which].to).getBoundingClientRect().left;
+    const room = document.documentElement.clientWidth - nav.left - menu.offsetWidth - 12;
+    menu.style.left = `${Math.round(Math.min(left, room))}px`;
+  }
   menu.querySelector('button:enabled').focus({ preventScroll: true });
+}
+// A link to the status you're on, made each time the menu opens.
+function fillShareMenu() {
+  const word = chosen ? shareWord(chosen) : '', url = new URL(word || '/', location.href).href;
+  const row = (text, act) => {
+    const name = h(document, 'span', { className: 'name' }, text), b = h(document, 'button', { type: 'button' }, h(document, 'span', { className: 'gap' }), name);
+    b.addEventListener('click', () => act(name));
+    return h(document, 'li', {}, b);
+  };
+  const copy = row('Copy link', async name => {
+    try { await navigator.clipboard.writeText(url); name.textContent = 'Copied'; } catch { name.textContent = "Couldn't copy. Select the link above"; }
+  });
+  const send = row('Send with an app', () => {
+    openMenu('share', false, true);
+    navigator.share({ title: chosen ? chosen.name : 'iamwork.ing', url }).catch(() => {});   // closed without sending
+  });
+  const note = !chosen ? 'Set a status to share it.'
+    : word === null ? "This one can't be a link. Only built-in statuses and solid colors can, so this opens the site."
+    : 'Opening it sets the light of whoever opens it. It stays the same when your status changes.';
+  $('shareMenu').replaceChildren(
+    h(document, 'li', { className: 'link' }, paintMark(h(document, 'span'), word ? chosen.cmd : null), h(document, 'span', {}, url.replace(/^https?:\/\/|\/$/g, ''))),
+    copy, ...(navigator.share ? [send] : []),
+    h(document, 'li', { className: 'rule', attrs: { role: 'separator' } }), h(document, 'li', { className: 'note' }, note));
 }
 function fillStatusMenu() {
   const add = h(document, 'button', { type: 'button' }, $('addStatus').firstElementChild.cloneNode(true), h(document, 'span', { className: 'name' }, 'new status'));
@@ -578,18 +609,19 @@ function buildMenus() {
   for (const [which, { button, menu }] of Object.entries(MENUS)) {
     $(button).addEventListener('click', () => openMenu(which, $(menu).hidden));
     $(menu).addEventListener('keydown', e => {
-      const all = [...$(menu).querySelectorAll('button:enabled')], i = all.indexOf(document.activeElement);
+      const all = [...$(menu).querySelectorAll('button:enabled')].filter(b => b.offsetParent), i = all.indexOf(document.activeElement);
       const to = { ArrowDown: i + 1, ArrowUp: i - 1 + all.length, Home: 0, End: all.length - 1 }[e.key];
       if (to === undefined) return;
       e.preventDefault();
       all[to % all.length].focus();
     });
   }
-  const nav = $('crumbMenu').parentElement;
+  const inside = el => ['lightMenu', 'shareMenu'].some(id => $(id).parentElement.contains(el)) && !$('prefsBtn').contains(el) && !$('connectBtn').contains(el);
   const close = moveFocus => { for (const which of Object.keys(MENUS)) openMenu(which, false, moveFocus); };
-  nav.addEventListener('focusout', e => { if (e.relatedTarget && !nav.contains(e.relatedTarget)) close(false); });
-  document.addEventListener('pointerdown', e => { if (!nav.contains(e.target)) close(false); });
+  document.querySelector('header').addEventListener('focusout', e => { if (e.relatedTarget && !inside(e.relatedTarget)) close(false); });
+  document.addEventListener('pointerdown', e => { if (!inside(e.target)) close(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(true); });
+  $('siteNav').addEventListener('beforetoggle', e => { if (e.newState === 'open') close(false); });
   $('connectBtn').addEventListener('click', () => { if (lights.length) openMenu('light', true); else addLight(); });
   const stuck = () => document.querySelector('header').classList.toggle('stuck', scrollY > 0);
   document.addEventListener('scroll', stuck, { passive: true });
@@ -1346,7 +1378,7 @@ function buildPainter() {
     const is = (code, ...typed) => e.code === code || typed.includes(key);
     if (is('Backslash', '\\') && !mod && !e.altKey && !e.repeat && !/^[a-z0-9]$/.test(key)) { e.preventDefault(); setPainting(!painting); return; }
     if (!painting) return;
-    if (e.key === 'Escape' && $('pane').hidden && $('crumbMenu').hidden && $('lightMenu').hidden) setPainting(false);
+    if (e.key === 'Escape' && $('pane').hidden && $('crumbMenu').hidden && $('lightMenu').hidden && $('shareMenu').hidden && !$('siteNav').matches(':popover-open')) setPainting(false);
     let act = null;
     if (mod && !e.altKey) act = key === 'z' ? (e.shiftKey ? redoLast : undoLast) : key === 'y' && !e.shiftKey ? redoLast : null;
     else if (!mod && !e.altKey && !/^[a-z0-9]$/.test(key)) {

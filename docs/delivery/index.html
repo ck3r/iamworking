@@ -30,11 +30,20 @@
 <header>
   <nav class="crumbs" aria-label="Site">
     <ol>
-      <li><a class="home" href="/">iamwork.ing</a></li>
+      <li><button class="home" type="button" popovertarget="siteNav" title="Pages">iamwork.ing</button></li>
       <li aria-current="page">delivery</li>
     </ol>
   </nav>
 </header>
+<nav id="siteNav" popover aria-label="Pages">
+  <div class="top"><span class="home">iamwork.ing</span><button class="btn quiet" type="button" popovertarget="siteNav" popovertargetaction="hide">Close</button></div>
+  <ul>
+    <li><a href="/" autofocus>Status light</a></li>
+    <li><a aria-current="page">Ways to set it</a></li>
+    <li><a href="/agents/">For AI agents</a></li>
+    <li><a href="/privacy/">Privacy</a></li>
+  </ul>
+</nav>
 <main class="plain page">
   <h1>Ways to set your light</h1>
   <p>One light, and as many ways to change it as you like. They can share it: each one uses the light only for a moment, and the last change wins.</p>
@@ -71,6 +80,7 @@
 
   <h2 id="address">The address bar</h2>
   <p>Every status is a link: <code>iamwork.ing/dnd</code>, <code>iamwork.ing/meeting</code>, <code>iamwork.ing/brb</code>. Bookmark them, or put them on your desktop.</p>
+  <p><b>Share</b>, at the top of the page, copies a link to your current status. Opening it sets the light of whoever opens it, not yours.</p>
   <p>To type just <code>status dnd</code> from any tab, add this page as a site search in your browser. <a href="/#shortcuts">Preferences → Setup</a> has the steps and the address to copy.</p>
 
   <h2 id="plan">A planned day</h2>
