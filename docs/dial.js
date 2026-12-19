@@ -154,7 +154,7 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
     const room = w - (X + R * 1.09 + 14) - 12;
     stage.style.setProperty('--name', `${Math.round(room / (1 + grow) - (w < 640 ? 25 : 46))}px`);
     stage.style.setProperty('--r', `${R}px`);
-    stage.parentElement.style.setProperty('--x', `${X}px`);   // the timeline's tools line up with it too
+    stage.style.setProperty('--x', `${X}px`);
     // Below the ticks there's always room for the buttons, which sit halfway down to the border.
     const h = Math.round(Math.max(R * 2.45 + 30, R * 1.98 + 112));
     stage.style.setProperty('--h', `${h}px`);
