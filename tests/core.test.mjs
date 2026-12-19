@@ -6,7 +6,7 @@ import { test, describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   STATUSES, OUTAGE_CMD, MAX_NAME, isValidCmd, clip, parseCmd, mainColor, sanitizeChosen,
-  resolveCommand, writeToPort, fetchClaudeStatus, STATUS_URL,
+  resolveCommand, writeToPort, fromDark, fetchClaudeStatus, STATUS_URL,
 } from '../docs/core.js';
 
 // A canvas that resolves a few CSS color names the way a browser does:
@@ -239,6 +239,79 @@ test('a jammed light that never finishes writing or closing gives up once, with 
   const port = { writable: null, async open() { opens++; this.writable = { getWriter: () => ({ write: () => never, releaseLock() {} }) }; }, close: () => never };
   await assert.rejects(writeToPort(port, '#FF0000', { timeoutMs: 20 }), /timed out/);
   assert.equal(opens, 1);
+});
+
+// A light that answers "G" with each of these colors in turn, then keeps repeating the last.
+function answeringPort(colors) {
+  const port = fakePort();
+  const open = port.open;
+  port.open = async o => {
+    await open(o);
+    let push;
+    port.readable = new ReadableStream({ start(c) { push = t => c.enqueue(new TextEncoder().encode(t)); } });
+    const { getWriter } = port.writable;
+    port.writable.getWriter = () => {
+      const w = getWriter();
+      return { ...w, write: async b => {
+        await w.write(b);
+        if (colors && port.written.at(-1) === 'G\n') {
+          const c = colors.length > 1 ? colors.shift() : colors[0];
+          push('G\n('); push(`${c})\n\r`);          // answers can arrive in pieces
+        }
+      } };
+    };
+  };
+  const close = port.close;
+  port.close = async () => { assert.equal(port.readable.locked, false); await close(); };
+  return port;
+}
+
+describe('finishing a blink', () => {
+  const DND = STATUSES.find(s => s.id === 'dnd').cmd;
+
+  test('a blink can start from its dark step', () => {
+    assert.equal(fromDark(DND), 'B#000000-0200#FF0000-0600');
+    assert.equal(fromDark('#FF0000'), null);
+    assert.equal(fromDark(STATUSES.find(s => s.id === 'party').cmd), null);
+    for (const s of STATUSES) if (fromDark(s.cmd)) assert.ok(isValidCmd(fromDark(s.cmd)));
+  });
+
+  test('waits until the blink is dark, then writes', async () => {
+    const port = answeringPort(['ff,0,0', '80,0,0', '0,0,0']);
+    assert.equal(await writeToPort(port, '#00FF00', { from: DND }), true);
+    assert.deepEqual(port.written, ['G\n', 'G\n', 'G\n', '#00FF00\n']);
+    assert.equal(port.closes, 1);
+  });
+
+  test('a new blink then fades in from dark', async () => {
+    const port = answeringPort(['0,0,0']);
+    await writeToPort(port, 'B#FF6600-0600#000000-0200', { from: DND });
+    assert.equal(port.written.at(-1), 'B#000000-0200#FF6600-0600\n');
+  });
+
+  test("doesn't wait when the light was solid, or shows something else now", async () => {
+    const solid = answeringPort(['ff,0,0']);
+    await writeToPort(solid, '#00FF00', { from: '#FF0000' });
+    assert.deepEqual(solid.written, ['#00FF00\n']);
+    const other = answeringPort(['0,0,ff']);
+    await writeToPort(other, '#00FF00', { from: DND });
+    assert.deepEqual(other.written, ['G\n', '#00FF00\n']);
+  });
+
+  test('still changes the light if it never answers or never goes dark', async () => {
+    for (const colors of [null, ['ff,0,0']]) {
+      const port = answeringPort(colors);
+      assert.equal(await writeToPort(port, '#00FF00', { from: DND }), true);
+      assert.equal(port.written.at(-1), '#00FF00\n');
+    }
+  });
+
+  test('is dropped if a newer change came in while it waited', async () => {
+    const port = answeringPort(['0,0,0']);
+    assert.equal(await writeToPort(port, '#00FF00', { from: DND, wanted: () => false }), false);
+    assert.deepEqual(port.written, ['G\n']);
+    assert.equal(port.closes, 1);
+  });
 });
 
 describe('fetchClaudeStatus', () => {

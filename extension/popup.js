@@ -103,7 +103,7 @@ function choose(s) {
   const next = { id: s.id, name: clip(s.name, MAX_NAME), cmd: s.cmd };
   queue = queue.then(async () => {
     try {
-      await writeToPort(port, next.cmd);
+      await writeToPort(port, next.cmd, { from: chosen && chosen.cmd });
       showError('');
       await chrome.storage.local.set({ chosen: next });   // background updates the icon
     } catch (e) {

@@ -104,8 +104,9 @@ function explain(e, port) {
   return `couldn't write to ${port}: ${e.message}`;
 }
 
-// The port is open only for the moment of writing, so other programs can share the light.
-export async function writeLight(port, cmd, { attempts = 5, waitMs = 150, timeoutMs = 3000, write = writeOnce } = {}) {
+// The port is open only for the moment of writing, so other programs can share the light. The web
+// app may hold it for a second or two while a blink finishes, so a busy port is retried that long.
+export async function writeLight(port, cmd, { attempts = 16, waitMs = 150, timeoutMs = 3000, write = writeOnce } = {}) {
   if (!isValidCmd(cmd)) throw new LightError('refusing to send an invalid command');
   if (!isPortName(port)) throw new LightError(`"${port}" isn't a serial port name`);
   for (let i = 1; ; i++) {

@@ -118,13 +118,78 @@ function withTimeout(promise, ms, what) {
   ]).finally(() => clearTimeout(t));
 }
 
-// The light's own fade between colors, on top of each step's time.
-export const FADE_MS = 300;
+// ---- finishing a blink before changing the light ----
+// A new command makes the light cut straight to black, then fade up to the new color. Sent while
+// a blink is dark, there's nothing to cut. The light answers "G" with the color it's showing right
+// now, such as "(ff,0,0)", so we can watch for that moment without disturbing the blink.
+export const FADE_MS = 300;             // the light's own fade between colors, on top of each step's time
+const DARK_LEVEL = 0x10;         // as good as dark, since a very short dark step is easy to miss
+const MAX_DARK_WAIT_MS = 4000;
+// Never send anything while the light is still answering: it can stop responding until it's
+// unplugged. Every answer and every command is followed by this pause.
+const QUIET_MS = 30;
+
+// The same blink, starting with its dark step so that it fades in. Null if it has no dark step.
+export function fromDark(cmd) {
+  const steps = cmd.startsWith('B') ? cmd.slice(1).match(/#[0-9A-F]{6}-\d{4}/g) : [];
+  const i = steps.findIndex(s => s.startsWith('#000000'));
+  return i < 0 ? null : 'B' + [...steps.slice(i), ...steps.slice(0, i)].join('');
+}
+
+// Wait for the dark part of `from`, the blink the light should be showing. Resolves to true in
+// the dark, or false right away when there's nothing to wait for: `from` isn't a blink with a dark
+// step, the light shows something else, or it doesn't answer.
+async function waitForDark(port, from) {
+  if (!isValidCmd(from) || !fromDark(from) || !port.readable) return false;
+  const steps = parseCmd(from);
+  const used = [1, 3, 5].map(i => steps.some(s => s.color.slice(i, i + 2) !== '00'));
+  const period = steps.reduce((ms, s) => ms + s.ms + FADE_MS, 0);
+  const until = Date.now() + Math.min(MAX_DARK_WAIT_MS, period + 200);
+  const reader = port.readable.getReader();
+  const writer = port.writable.getWriter();
+  const decoder = new TextDecoder();
+  let text = '', arrived = () => {};
+  const reading = (async () => {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      text += decoder.decode(value, { stream: true });
+      arrived();
+    }
+  })().catch(() => {});
+  const ask = async () => {
+    text = '';
+    const answer = new Promise(resolve => {
+      arrived = () => { const m = text.match(/\(([0-9a-f]{1,2}),([0-9a-f]{1,2}),([0-9a-f]{1,2})\)/i); if (m) resolve(m.slice(1).map(x => parseInt(x, 16))); };
+    });
+    await writer.write(new TextEncoder().encode('G\n'));
+    return withTimeout(answer, 250, 'reading the light');
+  };
+  try {
+    while (Date.now() < until) {
+      const color = await ask();
+      await new Promise(r => setTimeout(r, QUIET_MS));
+      if (color.every(v => v <= DARK_LEVEL)) return true;
+      if (color.some((v, i) => v > DARK_LEVEL && !used[i])) return false;
+    }
+    return false;
+  } catch {
+    return false;                // no answer: change the light anyway
+  } finally {
+    writer.releaseLock();
+    await reader.cancel().catch(() => {});
+    await reading;
+    reader.releaseLock();
+  }
+}
 
 // Write one validated command to a Web Serial port, opening it only for the moment of writing
-// so other programs can share the light. Retries briefly if the port is busy.
-// `onSent` is called with the command as soon as it's written, which is when the light starts on it.
-export async function writeToPort(port, cmd, { onSent = () => {}, timeoutMs = 3000, attempts = 3 } = {}) {
+// so other programs can share the light. Retries for a while if the port is busy, long enough for
+// another program to finish a blink.
+// `from` is the command the light was last sent, if known, so a blink can finish first. If
+// `wanted` returns false after that wait, a newer change is on its way and this one is dropped.
+// Resolves to whether the command was sent.
+export async function writeToPort(port, cmd, { from = null, wanted = () => true, onSent = () => {}, timeoutMs = 3000, attempts = 8 } = {}) {
   if (!isValidCmd(cmd)) throw new Error('refusing to send an invalid command');
   if (!port) throw new Error('connect the light first');
   let lastErr;
@@ -133,12 +198,16 @@ export async function writeToPort(port, cmd, { onSent = () => {}, timeoutMs = 30
   for (let i = 0; i < attempts; i++) {
     try {
       if (!port.writable) await withTimeout(port.open({ baudRate: 9600 }), timeoutMs, 'opening the light');
+      const dark = await waitForDark(port, from);
+      if (!wanted()) { await close(); return false; }
+      const sent = (dark && fromDark(cmd)) || cmd;
       const w = port.writable.getWriter();
-      try { await withTimeout(w.write(new TextEncoder().encode(cmd + '\n')), timeoutMs, 'writing to the light'); }
+      try { await withTimeout(w.write(new TextEncoder().encode(sent + '\n')), timeoutMs, 'writing to the light'); }
       finally { w.releaseLock(); }
-      onSent(cmd);
+      onSent(sent);   // the light starts on it now
+      await new Promise(r => setTimeout(r, QUIET_MS));   // let it answer before anything else is sent
       await close();
-      return;
+      return true;
     } catch (e) {
       lastErr = e;
       if (/timed out/.test(e.message)) {            // it's jammed: trying again would only take longer

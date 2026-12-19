@@ -212,9 +212,19 @@ function demoPort() {
 
 // Writes are queued so two quick clicks can't overlap on the port.
 let queue = Promise.resolve();
+const newest = new WeakMap();    // port -> its latest change; older ones still waiting are dropped
+const showing = new WeakMap();   // port -> the last command sent to it
 function writeLight(cmd, p = port) {
+  const id = {};
+  if (p) newest.set(p, id);
   const job = queue.then(async () => {
-    await writeToPort(p, cmd, { onSent: sent => { if (p === port) preview(cmd, sent); } });
+    const wanted = () => !p || newest.get(p) === id;
+    if (!wanted()) return;
+    // A light not used yet on this page probably shows what the page sent last time.
+    const from = showing.get(p) ?? store.get('showing', null);
+    if (!await writeToPort(p, cmd, { from, wanted, onSent: sent => { if (p === port) preview(cmd, sent); } })) return;
+    showing.set(p, cmd);
+    store.set('showing', cmd);
     if (!p.demo) log('light <- ' + cmd);
   });
   queue = job.catch(() => {});

@@ -1,5 +1,5 @@
 // Opened by the address-bar keyword ("status dnd"): sets the light, saves the status, closes.
-import { resolveCommand, mainColor, writeToPort, isValidCmd } from './core.js';
+import { resolveCommand, mainColor, writeToPort, isValidCmd, sanitizeChosen } from './core.js';
 
 const $ = id => document.getElementById(id);
 const done = (label, detail, ok) => {
@@ -20,7 +20,8 @@ async function run() {
   const ports = await navigator.serial.getPorts();
   if (!ports.length) return done('Connect the light first', 'Click the iamwork.ing icon in the toolbar, then Connect light.');
   try {
-    await writeToPort(ports[0], r.cmd);
+    const last = sanitizeChosen((await chrome.storage.local.get('chosen')).chosen);
+    await writeToPort(ports[0], r.cmd, { from: last && last.cmd });
   } catch (e) {
     return done("Couldn't change the light", `${e.message}. If another program is using it, try again.`);
   }
