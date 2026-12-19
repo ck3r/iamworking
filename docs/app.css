@@ -113,7 +113,7 @@ a { color: inherit; text-underline-offset: 4px; }
 #disc::after { content: ''; position: absolute; inset: 7%; border-radius: 50%; background: var(--ground); box-shadow: 0 0 0 1px var(--edge); }
 /* The digits are centered in the light, with AM and PM beside them. text-box trims the font's empty
    space, to center the digits themselves. */
-#clock { position: absolute; left: 50%; top: 50%; translate: calc(-50% + .015em) -50%; display: grid; row-gap: .24em; font-size: calc(var(--r, 230px) * .416); font-weight: 600; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; pointer-events: none; }
+#clock { position: absolute; left: calc(50% + var(--shift, 0px)); top: 50%; translate: calc(-50% + .015em) -50%; display: grid; row-gap: .24em; font-size: var(--digits, 96px); font-weight: 600; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; pointer-events: none; }
 #clock span { display: block; text-box: trim-both cap alphabetic; }
 #clockM { grid-row: 2; }
 #ampm { position: absolute; left: 100%; top: 50%; translate: 0 -50%; margin-left: .225em; }   /* halfway between the digits and the ring */
@@ -121,7 +121,7 @@ a { color: inherit; text-underline-offset: 4px; }
 #ampm span + span { margin-top: .5em; }
 #ampm .lit { color: var(--ink); }
 /* While you plan a day, the dial picks what to paint with. The light itself doesn't change. */
-#brushIcon { position: absolute; inset: 36%; pointer-events: none; }
+#brushIcon { position: absolute; inset: 36%; translate: var(--shift, 0px) 0; pointer-events: none; }
 #brushIcon svg { display: block; width: 100%; height: 100%; stroke-width: 1; }
 /* The highest and lowest marks fade, like the ends of the timeline. */
 #ticks { mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent); }
@@ -279,7 +279,8 @@ h2 { font-size: var(--text-l); font-weight: 600; }
 footer { padding-block: 18px 32px; border-top: 1px solid var(--line); font-size: var(--text-s); color: var(--soft-ink); }
 footer p { max-width: 75ch; }
 .by { margin-top: 8px; }
-.links { display: flex; gap: 2ch; margin-bottom: 8px; }
+.links { display: flex; flex-wrap: wrap; gap: 6px 2ch; margin-bottom: 8px; }
+.links a { white-space: nowrap; }
 
 /* ---- setup and preferences ---- */
 dialog { width: min(720px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--line); border-radius: var(--round-l); background: var(--raised); color: var(--ink); }
@@ -388,6 +389,8 @@ code { font: var(--text-s) var(--mono); background: var(--ground); border: 1px s
   header button, .crumb-menu, dialog, #pane { -webkit-app-region: no-drag; app-region: no-drag; }
 }
 @media (max-width: 640px) {
+  #stage { margin-top: clamp(0px, (100svh - 700px) * .3, 64px); }   /* air above the dial, on a screen with room for it */
+  #brushIcon { inset: 40%; }
   .opt .name { font-size: var(--text-m); }
   .opt { gap: 9px; padding-inline: 4px; }
   #dial kbd { display: none; }

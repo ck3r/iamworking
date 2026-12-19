@@ -17,7 +17,7 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
   let rest = 0;             // where the dial was when the status was chosen
   let frame = 0;
   let timer = 0;
-  let R = 230, X = 0, grow = 1, most = 9, dot = 14;
+  let R = 230, X = 0, grow = 1, most = 9, dot = 14, lift = 14;
 
   const ring = document.createElementNS(SVG, 'g');
   for (let i = 0; i < 90; i++) {
@@ -76,7 +76,7 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
       const near = Math.max(0, 1 - Math.abs(off)) * emphasis;
       const size = 1 + near * grow;
       // The middle of the dot, not the name's left edge, sits on the line of its bold mark.
-      const reach = R * 1.09 + dot * size + near * 14;
+      const reach = R * 1.09 + dot * size + near * lift;
       b.style.transform = `translate(${X + reach * Math.cos(a) - dot * size}px, ${mid + reach * Math.sin(a)}px) translateY(-50%) scale(${size})`;
       // Only as many as fit around the light's edge show; the rest come around as it turns.
       // The highest and lowest fade, like the ends of the timeline.
@@ -143,16 +143,31 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
   function measure() {
     const w = stage.clientWidth;
     if (!w) return;
-    R = Math.max(w < 640 ? w * .3 : 120, Math.min(250, w * .27));
+    const phone = w < 640, page = document.documentElement.clientWidth;
+    const low = innerHeight < 500;           // a phone on its side
+    // The current name is enlarged, and the longest one must still fit.
+    grow = phone ? Math.max(.1, Math.min(.4, .25 + (w - 360) * .003)) : low ? .6 : 1;
+    most = phone || low ? 7 : 9;
+    dot = phone ? 10 : 14;                   // from a name's left edge to the middle of its dot (.opt's padding + 6)
+    lift = phone ? 8 : 14;
+    const name = 135 * (1 + grow);           // a phone's room for a name like Do not disturb, enlarged
+    R = phone ? Math.min(210, w * .47, (w - lift - 12 - name) / 1.04) : Math.max(120, Math.min(250, w * .27));
+    if (low) R = Math.max(100, Math.min(R, (innerHeight - 160) / 1.98));
     // The time in the middle starts on the page's left margin (--pad in app.css), right above the date:
     // half the digits' width in from it, less the blank space a numeral has on its left.
-    X = Math.max(20, Math.min(64, document.documentElement.clientWidth * .05)) + R * (.2023 - .018);
-    // The current name is enlarged, and the longest one must still fit.
-    grow = w < 640 ? Math.max(.25, Math.min(.4, .25 + (w - 360) * .003)) : 1;
-    most = w < 640 ? 7 : 9;
-    dot = w < 640 ? 10 : 14;                 // from a name's left edge to the middle of its dot (.opt's padding + 6)
-    const room = w - (X + R * 1.09 + 14) - 12;
-    stage.style.setProperty('--name', `${Math.round(room / (1 + grow) - (w < 640 ? 25 : 46))}px`);
+    const pad = Math.max(20, Math.min(64, page * .05));
+    let digits = R * .416;                   // their font size
+    X = pad + digits * .443;
+    // A phone has no room for a big dial beside the names, so the light slides off the left edge, to about
+    // half, until that name fits. The time stays on the margin, sized to leave AM and PM clear of the ring.
+    if (phone) {
+      X = Math.max(R * -.05, Math.min(X, w - (R * 1.09 + lift + 12) - name));
+      digits = Math.min(digits, (X + R * .705 - pad - 20) / 1.335);
+    }
+    stage.style.setProperty('--digits', `${digits}px`);
+    stage.style.setProperty('--shift', `${pad + digits * .443 - X}px`);
+    const room = w - (X + R * 1.09 + lift) - 12;
+    stage.style.setProperty('--name', `${Math.round(room / (1 + grow) - (phone ? 25 : 46))}px`);
     stage.style.setProperty('--r', `${R}px`);
     stage.style.setProperty('--x', `${X}px`);
     // Below the ticks there's always room for the buttons, which sit halfway down to the border.

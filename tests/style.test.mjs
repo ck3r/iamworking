@@ -14,7 +14,7 @@ for (const file of ['app.css', 'pip.css']) {
   const css = rules(read(file));
   test(`${file}: text uses the named sizes and two weights`, () => {
     // The clock is sized by the dial it sits in.
-    const sizes = all(css, /[^-]font-size: ([^;}]+)/g).filter(v => !/--r|\.18em/.test(v));
+    const sizes = all(css, /[^-]font-size: ([^;}]+)/g).filter(v => !/--digits|\.18em/.test(v));
     const short = all(css, /[^-]font: ([^;}]+)/g).filter(v => v !== 'inherit');
     for (const v of sizes) assert.match(v, /^var\(--text-(xs|s|m|l|xl|display)\)$/);
     for (const v of short) assert.match(v, /^(600 )?var\(--text-(xs|s|m|l|xl)\)(\/[\d.]+)? var\(--(sans|mono)\)$/);
