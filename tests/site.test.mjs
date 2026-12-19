@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolveCommand } from '../helper/core.js';
 import '../helper/helper.mjs';   // color names
 import { wordProblem } from '../docs/statuses.js';
+import { pages } from '../tools/make-status-pages.mjs';
 
 const url = f => new URL(`../docs/${f}`, import.meta.url);
 const read = f => readFileSync(url(f), 'utf8').replace(/\r\n/g, '\n');
@@ -24,6 +25,17 @@ for (const [file, address] of [['index.html', ''], ['agents/index.html', 'agents
     assert.ok(read('sitemap.xml').includes(`<loc>https://iamwork.ing/${address}</loc>`));
   });
 }
+test('every status link has its own up-to-date preview page', () => {
+  assert.ok(pages().length >= 20);
+  for (const { file, id, html } of pages()) {
+    assert.equal(read(file), html, `${file}: run node tools/make-status-pages.mjs`);
+    assert.equal(resolveCommand(file.replace('.html', '')).id, id);
+    assert.ok(meta(html, 'description').length <= 160, file);
+    const png = readFileSync(url(meta(html, 'og:image').replace('https://iamwork.ing/', '')));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+    assert.ok(png.length < 300_000);
+  }
+});
 test('the structured data is valid and matches the description', () => {
   const html = read('index.html');
   const data = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);

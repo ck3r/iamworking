@@ -2,7 +2,7 @@
 // Pages and files are fetched fresh when online (so updates show up right away) and
 // served from the cache when offline. Only this site's own files are ever cached;
 // status.claude.com and anything else cross-origin is left alone.
-const CACHE = 'status-light-v19';
+const CACHE = 'status-light-v20';
 const FILES = [
   './',
   './index.html',
@@ -48,7 +48,7 @@ self.addEventListener('fetch', e => {
   // nobody else's business, so it isn't sent to the web host, and the links work offline too.
   const page = req.mode === 'navigate';
   const key = page ? new Request(url.origin + url.pathname, { redirect: 'manual' }) : req;
-  // Short links (/dnd) have no page of their own, so they're sent on from here (on a first visit, 404.html does it).
+  // Short links (/dnd) are sent on to the app from here, without asking the web host (on a first visit, 404.js does it).
   const home = self.registration.scope;
   const word = page && /^([^/.]{1,200})\/?$/.exec(url.href.slice(home.length).split(/[?#]/)[0]);
   if (word && !PAGES.includes(word[1])) {

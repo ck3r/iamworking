@@ -137,7 +137,7 @@ Click **Pop out**, beside **Colors**, to get a small window that stays on top of
 ### From the address bar or a link
 Any link to the page with `?s=` sets the light, for example `https://iamwork.ing/?s=dnd`. The page sets the status, then tidies the address back to plain `iamwork.ing/` so a reload doesn't repeat it.
 
-There's a short form too: `iamwork.ing/dnd`, `iamwork.ing/brb` or `iamwork.ing/orange`.
+There's a short form too: `iamwork.ing/dnd`, `iamwork.ing/brb` or `iamwork.ing/orange`. Built-in statuses show their own picture when you share the short form. Opening one sets the light of whoever opens it, not yours.
 
 **Set up the `status` shortcut (once).** This lets you type `status dnd` in the address bar from any tab:
 1. Open your browser's search engine settings:
@@ -182,10 +182,10 @@ The same links work for bookmarks, desktop shortcuts, or anything that can open 
 Open **Preferences → Setup** and tick the box under **Claude outages** to have the light flash red and blue while [Claude](https://status.claude.com) has a partial or major outage, then go back to your status. It checks every 5 minutes while the page is open.
 
 ### Run or host it yourself
-- The app lives in [`docs/`](./docs): `index.html` (page and security policy), `app.js`, `dial.js`, `colors.js`, `today.js`, `wheel.js`, `pulse.js`, `statuses.js`, `theme.js` (light or dark), `title.js` (the tab's title), `core.js` (shared with the extension), `app.css`, `pip.css` (the pop-out), `manifest.webmanifest`, `sw.js` (offline support), `opensearch.xml`, `404.html` and `404.js` (short links like `/dnd`) and `icons/`. No build step or dependencies.
+- The app lives in [`docs/`](./docs): `index.html` (page and security policy), `app.js`, `dial.js`, `colors.js`, `today.js`, `wheel.js`, `pulse.js`, `statuses.js`, `theme.js` (light or dark), `title.js` (the tab's title), `core.js` (shared with the extension), `app.css`, `pip.css` (the pop-out), `manifest.webmanifest`, `sw.js` (offline support), `opensearch.xml`, `404.html` and `404.js` (short links like `/orange`), one small page for each status link (`dnd.html`; made by `node tools/make-status-pages.mjs`) and `icons/`. No build step or dependencies.
 - Browsers only allow USB access on `https://` or `localhost`. To run it locally: `python -m http.server --directory docs`, then open http://localhost:8000.
 - Hosting (repo owner, once): Settings → Pages → Deploy from a branch → `main`, folder `/docs`. The custom domain comes from [`docs/CNAME`](./docs/CNAME) (`iamwork.ing`); once its DNS is set up and the certificate is issued, turn on **Enforce HTTPS**. GitHub then redirects `ck3r.github.io/iamworking` to `iamwork.ing`.
-- Self-hosting on your own domain: change `docs/CNAME` and the two addresses in `docs/opensearch.xml`. Short links like `/dnd` need a host that shows `404.html` for missing pages, with the app at the top of the domain.
+- Self-hosting on your own domain: change `docs/CNAME` and the two addresses in `docs/opensearch.xml`. Short links need a host that opens `dnd.html` for `/dnd` and shows `404.html` for missing pages, with the app at the top of the domain.
 - After changing any file in `docs/`, bump `CACHE` in `sw.js` (for example `status-light-v7`) so installed copies drop their old files.
 
 ### Security and privacy

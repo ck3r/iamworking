@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<!-- The pictures shown when someone shares a link: docs/media/share.png and share-agents.png.
+<!-- The pictures shown when someone shares a link: docs/media/share.png, share-agents.png and status-*.png.
      To make them again, open this file in Chrome without a window, with full paths:
        chrome --headless=new --hide-scrollbars --window-size=1200,630 --screenshot=C:\full\path\share.png "file:///C:/full/path/share-cards.html"
        chrome --headless=new --hide-scrollbars --window-size=1200,630 --screenshot=C:\full\path\share-agents.png "file:///C:/full/path/share-cards.html?agents"
+     A status's own picture is ?dnd and so on, saved as status-dnd.png. Available uses share.png.
      Make them on Windows, which has the page's font (Bahnschrift). -->
 <html lang="en">
 <meta charset="utf-8">
@@ -14,11 +15,16 @@
 </style>
 <svg id="card" xmlns="http://www.w3.org/2000/svg" width="1200" height="630"></svg>
 <script>
-  const GREEN = '#2fc862', RED = '#f0443a', BLUE = '#2f9bff', YELLOW = '#f5a623', PURPLE = '#a868f5', OFF = '#6b757d';
+  const GREEN = '#2fc862', RED = '#f0443a', BLUE = '#2f9bff', YELLOW = '#f5a623', PURPLE = '#a868f5', OFF = '#6b757d', DEEP = '#3d50e6';
   const CARDS = {
     home: { line: 'A status light for your desk', all: [['Yellow', YELLOW, 1], ['Do not disturb', RED, 1], ['Busy', RED], ['Available', GREEN], ['In a meeting', BLUE], ['Away', PURPLE], ['Off', OFF]] },
     agents: { line: 'Give your agent a light', all: [null, ['Done', GREEN], ['Working', BLUE], ['Waiting for you', YELLOW, 1], ['Stuck', RED], ['Off', OFF], null] },
   };
+  // Each status in the middle, with its neighbors around it, in the same order as the home card.
+  const RING = { yellow: CARDS.home.all[0], dnd: CARDS.home.all[1], busy: CARDS.home.all[2], available: CARDS.home.all[3], meeting: CARDS.home.all[4], away: CARDS.home.all[5], off: CARDS.home.all[6],
+    party: ['Party', [RED, GREEN, DEEP], 1], police: ['Police', [RED, DEEP], 1] };
+  const ids = Object.keys(RING);
+  ids.forEach((id, i) => { CARDS[id] = { line: CARDS.home.line, all: [-3, -2, -1, 0, 1, 2, 3].map(n => RING[ids[(i + n + ids.length) % ids.length]]) }; });
   const card = CARDS[location.search.slice(1)] || CARDS.home;
   const svg = document.getElementById('card');
   const add = (tag, attrs, text) => {
@@ -28,9 +34,13 @@
     svg.append(el);
   };
   // a mark: a dot is solid, a ring is blinking
-  const mark = (x, y, r, color, ring) => add('circle', ring ? { cx: x, cy: y, r: r * .75, fill: 'none', stroke: color, 'stroke-width': r / 2 } : { cx: x, cy: y, r, fill: color });
+  const ringOf = (x, y, r, width, color) => {
+    const colors = [color].flat(), all = 2 * Math.PI * r;
+    colors.forEach((c, i) => add('circle', { cx: x, cy: y, r, fill: 'none', stroke: c, 'stroke-width': width, 'stroke-dasharray': `${all / colors.length} ${all}`, transform: `rotate(${i / colors.length * 360 - 90} ${x} ${y})` }));
+  };
+  const mark = (x, y, r, color, ring) => Array.isArray(color) ? ringOf(x, y, r * .75, r / 2, color) : add('circle', ring ? { cx: x, cy: y, r: r * .75, fill: 'none', stroke: color, 'stroke-width': r / 2 } : { cx: x, cy: y, r, fill: color });
   const X = 96, Y = 315, [, color, ring] = card.all[3];
-  if (ring) add('circle', { cx: X, cy: Y, r: 197, fill: 'none', stroke: color, 'stroke-width': 30 });
+  if (ring) ringOf(X, Y, 197, 30, color);
   else add('circle', { cx: X, cy: Y, r: 212, fill: color });
   for (let a = -92; a <= 92; a += 4) {
     const bold = a % 20 === 0;
