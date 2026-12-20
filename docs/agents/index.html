@@ -77,6 +77,14 @@ iamworking available</code></pre>
 If the command fails, carry on without it.</code></pre>
   <p>An agent can forget an instruction. If yours has hooks, run the same commands from those instead. For Claude Code there's <a href="https://github.com/ck3r/iamworking/tree/main/claude">a ready-made set</a>, which also shows outages and your usage limit.</p>
 
+  <h2 id="local">Works offline, with local agents</h2>
+  <p>Any agent that can run a command on your computer can set the light, including one running on a local model. The helper writes straight to the USB light: no cloud, no account, no API key. You need the internet once, to download it.</p>
+  <ul>
+    <li><b>It has to run commands.</b> A model you can only chat with can't change the light.</li>
+    <li><b>It has to reach USB.</b> An agent in a sandbox, a container or WSL may not be able to. Let it run <code>iamworking</code> outside, or use hooks that run on your computer itself.</li>
+    <li><b>The Claude Code set goes online.</b> It checks Claude's public status page for outages. The helper never does.</li>
+  </ul>
+
   <h2>Without the helper</h2>
   <p>A link such as <code>https://iamwork.ing/?s=busy</code> sets the light too, but only in the Chrome or Edge window where you connected it. An agent working in that browser can use it; one in the cloud can't reach your light.</p>
 

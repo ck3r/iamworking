@@ -1,5 +1,8 @@
-// The tab's title, as a slow marquee: "Busy · iamwork.ing" rests so it can be read, then scrolls off to
-// the left until the dot has gone, rests on "iamwork.ing · Busy", and so on around.
+// The tab's title, as a slow marquee on a loop: "Busy · iamwork.ing ·" rests so it can be read, then each
+// letter that leaves the front joins the end, "usy · iamwork.ing · B", with another rest when the site's
+// name is in front. Every letter is always there exactly once, so the title never grows, shrinks or
+// shows the same thing at both ends. A tab has room for about 13 letters and the loop is always longer,
+// so a letter is out of sight by the time it's back at the end.
 const SITE = 'iamwork.ing';
 const DOT = ' · ';
 export const SCROLL_MS = 140;                               // for each letter
@@ -7,39 +10,41 @@ export const REST_MS = { status: 5000, site: 2500 };        // with each of them
 
 export const fullTitle = name => (name ? name + DOT + SITE : SITE);
 
-// What to show: `front` is what's leading, 'status' or 'site', and `out` is the part of it (and the dot)
-// still to scroll off, or null while resting. Everything behind that always has the latest name, so a
-// new status slips in without disturbing the scroll.
-export function titleText({ front, out }, name) {
-  const [a, b] = front === 'status' ? [name, SITE] : [SITE, name];
-  return out === null ? a + DOT + b : out.join('') + b + DOT + a;
+// What the reader sees as one letter, so that a flag or a family isn't taken apart into several.
+const letters = s => (Intl.Segmenter ? [...new Intl.Segmenter().segment(s)].map(x => x.segment) : [...s]);
+const loop = name => letters(fullTitle(name) + DOT);
+
+// The title once `at` letters have moved from the front to the end. Browsers trim a space at either end.
+export function titleAt(name, at) {
+  const all = loop(name);
+  return [...all.slice(at), ...all.slice(0, at)].join('').trim();
 }
-// The state after this one. Browsers trim spaces in front, so steps that start with one are skipped.
-export function nextState({ front, out }, name) {
-  const rest = (out || [...(front === 'status' ? name : SITE) + DOT]).slice(1);
-  while (rest[0] === ' ') rest.shift();
-  return rest.length ? { front, out: rest } : { front: front === 'status' ? 'site' : 'status', out: null };
+// The step after this one. Those with a space in front would only lose it, so they're skipped.
+export function nextStep(name, at) {
+  const all = loop(name);
+  do at = (at + 1) % all.length; while (all[at] === ' ');
+  return at;
+}
+export function stepMs(name, at) {
+  return at === 0 ? REST_MS.status : at === letters(name + DOT).length ? REST_MS.site : SCROLL_MS;
 }
 
 // Returns show(name). The title holds still in a background tab, where browsers slow timers down, and
-// with reduced motion.
+// with reduced motion. A new status starts the loop over, so it's in front right away.
 export function createTitle(reducedMotion) {
-  let name = null, state, timer = 0;
+  let name = null, at = 0, timer = 0;
   const write = () => {
     clearTimeout(timer);
     const still = !name || reducedMotion.matches || document.visibilityState === 'hidden';
-    document.title = still ? fullTitle(name) : titleText(state, name);
-    if (still) return;
-    timer = setTimeout(() => { state = nextState(state, name); write(); }, state.out ? SCROLL_MS : REST_MS[state.front]);
+    document.title = still ? fullTitle(name) : titleAt(name, at);
+    if (!still) timer = setTimeout(() => { at = nextStep(name, at); write(); }, stepMs(name, at));
   };
-  const restart = () => { state = { front: 'status', out: null }; if (name !== null) write(); };
-  restart();
+  const restart = () => { at = 0; if (name !== null) write(); };
   document.addEventListener('visibilitychange', restart);
   reducedMotion.addEventListener('change', restart);
   return next => {
     if (next === name) return;
     name = next;
-    // Resting, the name is swapped where it stands. Scrolling, the next step brings it in.
-    if (state.out === null || !name) write();
+    restart();
   };
 }

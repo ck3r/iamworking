@@ -119,14 +119,17 @@ const DEFAULT_FAVICON = favicon.href;
 const faviconCache = new Map();
 let faviconNow = DEFAULT_FAVICON;
 
-function faviconFor(color, ring) {
-  const key = `${color} ${ring}`;
+// The browser keeps the last icon it saw for this page's bookmarks. So the dark step of a blink is a dimmer
+// version of the status's color, not grey: closing the page in the middle of one still leaves its color.
+function faviconFor(color, ring, dim = false) {
+  const key = `${color} ${ring} ${dim}`;
   if (faviconCache.has(key)) return faviconCache.get(key);
   const cv = document.createElement('canvas');
   cv.width = cv.height = 64;
   const g = cv.getContext('2d');
   g.beginPath();
-  if (ring) {                                         // blinking, like the mark on the page; grey while dark
+  if (ring) {                                         // blinking, like the mark on the page
+    g.globalAlpha = dim ? .45 : 1;
     g.arc(32, 32, 21, 0, Math.PI * 2);
     g.lineWidth = 14;
     g.strokeStyle = screen(color);
@@ -168,7 +171,8 @@ function pulse() {
   const animate = !REDUCED_MOTION.matches && (!hidden || !!pipWin);
   const { color, left } = animate ? frameAt(playing.sent, performance.now() - playing.at) : { color: still, left: Infinity };
   paintLight(color);
-  setFavicon(faviconFor(hidden ? still : color, blinks(playing.cmd)));
+  const dark = color === '#000000';
+  setFavicon(faviconFor(hidden || dark ? still : color, blinks(playing.cmd), dark && !hidden && still !== color));
   if (left !== Infinity) pulseTimer = setTimeout(pulse, left + 1);
 }
 // Without the time in it, the dial looks like the small marks: filled when solid, a ring when blinking.
@@ -283,11 +287,16 @@ function lightNumber(p) {
 }
 
 function portName(p) {
-  if (lights.length > 1 || nameOf.has(p)) return lightLabel(p);
-  if (p.demo) return 'Demo light';
+  return lights.length > 1 || nameOf.has(p) ? lightLabel(p) : hardware(p)[0];
+}
+// What a light is, as [model, USB ID]. The browser tells a page these two numbers and nothing else:
+// not the COM port, nor anything that tells two lights of one model apart.
+function hardware(p) {
+  if (p.demo) return ['Demo light'];
   const i = p.getInfo ? p.getInfo() : {};
-  const hex = n => (n || 0).toString(16).padStart(4, '0');
-  return i.usbVendorId ? `USB device ${hex(i.usbVendorId)}:${hex(i.usbProductId)}` : 'Serial device';
+  if (!i.usbVendorId) return ['Serial device'];
+  const id = [i.usbVendorId, i.usbProductId].map(n => (n || 0).toString(16).toUpperCase().padStart(4, '0')).join(':');
+  return [id === '2047:03DF' ? 'fit-statUSB' : 'USB device', id];
 }
 
 let connState = { state: '', text: 'No light connected' };
@@ -388,7 +397,9 @@ function lightRow(p) {
     if (remove.textContent === 'Remove') remove.textContent = 'Remove this light?'; else removeLight(p);
   });
   remove.addEventListener('blur', () => { remove.textContent = 'Remove'; });
-  const li = h(document, 'li', {}, mark, name, state, h(document, 'div', { className: 'buttons' }, use, find, remove));
+  const [model, id] = hardware(p);
+  const made = h(document, 'p', { className: 'hardware' }, model, ...(id ? [' ', h(document, 'span', {}, `USB ${id}`)] : []));
+  const li = h(document, 'li', {}, mark, name, state, made, h(document, 'div', { className: 'buttons' }, use, find, remove));
   return { li, update() {
     const label = lightLabel(p), s = statusOf.get(p);
     paintMark(mark, s ? s.now.cmd : null);
@@ -942,7 +953,7 @@ function browse() {
 }
 // The scroll bar covers the blocks only, not the part of the line underneath the date.
 function stripSize() {
-  const strip = $('strip'), lead = $('blocks').firstElementChild?.offsetLeft || 0;
+  const strip = $('strip'), first = $('blocks').firstElementChild, lead = first ? first.offsetLeft - strip.offsetLeft : 0;
   return { lead, total: strip.scrollWidth - lead, shown: strip.clientWidth - lead, max: strip.scrollWidth - strip.clientWidth };
 }
 function renderScroller() {

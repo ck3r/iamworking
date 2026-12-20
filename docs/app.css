@@ -126,17 +126,20 @@ a { color: inherit; text-underline-offset: 4px; }
 #stage { position: relative; overflow-x: clip; height: var(--h, 560px); touch-action: pan-y; user-select: none; }
 #knob { position: absolute; left: var(--x, 0); top: 50%; width: calc(var(--r, 230px) * 2); height: calc(var(--r, 230px) * 2); margin: calc(var(--r, 230px) * -1) 0 0 calc(var(--r, 230px) * -1); cursor: grab; border-radius: 50%; touch-action: none; }
 #knob.drag { cursor: grabbing; }
-/* On a wide screen the light carries on past the column's edge, blurring and fading as if under glass:
-   each layer blurs more than the last and starts further out, and the final one dims. */
-#glass { display: none; position: absolute; top: 0; bottom: 0; right: calc(100% - min(40px, var(--side))); width: 240px; pointer-events: none; }
-#glass i { position: absolute; inset: 0; }
-#glass i:nth-child(1) { backdrop-filter: blur(2px); mask: linear-gradient(270deg, transparent, #000 30px); }
-#glass i:nth-child(2) { backdrop-filter: blur(5px); mask: linear-gradient(270deg, transparent 25px, #000 60px); }
-#glass i:nth-child(3) { backdrop-filter: blur(11px); mask: linear-gradient(270deg, transparent 50px, #000 95px); }
-#glass i:nth-child(4) { backdrop-filter: blur(20px); mask: linear-gradient(270deg, transparent 80px, #000 140px); }
-#glass i:nth-child(5) { background: linear-gradient(270deg, transparent, color-mix(in srgb, var(--ground) 60%, transparent) 70px, color-mix(in srgb, var(--ground) 80%, transparent) 180px); }
-@media (min-width: 1329px) { #stage { overflow: visible; } #glass { display: block; } }
-@media (prefers-reduced-transparency: reduce) { #glass i:nth-child(n) { backdrop-filter: none; } }
+/* On a wide screen the app has a border of glass down each side, starting where its content ends. The light,
+   the timeline and the lines carry on under it, blurring and fading: each layer blurs more than the last and
+   starts further out, and the final one dims. The 8px left over is room for the window's scroll bar. */
+#app { position: relative; }
+.glass { --way: 270deg; --in: min(var(--pad), var(--side) * 2); display: none; position: absolute; z-index: 0; top: 0; bottom: 0; right: calc(100% - var(--in)); width: clamp(0px, var(--side) + var(--in) - 8px, 264px); pointer-events: none; }
+.glass.right { --way: 90deg; right: auto; left: calc(100% - var(--in)); }
+.glass i { position: absolute; inset: 0; }
+.glass i:nth-child(1) { backdrop-filter: blur(2px); mask: linear-gradient(var(--way), transparent, #000 30px); }
+.glass i:nth-child(2) { backdrop-filter: blur(5px); mask: linear-gradient(var(--way), transparent 25px, #000 60px); }
+.glass i:nth-child(3) { backdrop-filter: blur(11px); mask: linear-gradient(var(--way), transparent 50px, #000 95px); }
+.glass i:nth-child(4) { backdrop-filter: blur(20px); mask: linear-gradient(var(--way), transparent 80px, #000 140px); }
+.glass i:nth-child(5) { background: linear-gradient(var(--way), transparent, color-mix(in srgb, var(--ground) 60%, transparent) 70px, color-mix(in srgb, var(--ground) 80%, transparent) 180px); }
+@media (min-width: 1329px) { #stage { overflow: visible; } .glass { display: block; } }
+@media (prefers-reduced-transparency: reduce) { .glass i:nth-child(n) { backdrop-filter: none; } }
 #ticks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 #ticks line { stroke: var(--line); stroke-width: .5; }
 #ticks .major { stroke: var(--soft-ink); stroke-width: .9; }
@@ -212,7 +215,7 @@ input[type=color] { width: 36px; height: 32px; padding: 3px; border: 1px solid v
 #line span { position: absolute; inset-block: 0; border-radius: var(--pill); }
 #line .planned { opacity: var(--dim); }
 #line .here { inset-block: -4px; margin-left: -1px; border-left: 2px solid var(--ink); }
-#sheet { position: relative; padding: 16px 0 36px; }
+#sheet { --out: clamp(0px, var(--side) - 8px, 140px); position: relative; padding: 16px 0 36px; }
 /* One row of tools, between the dial and the dots, and never more than one, so nothing below it moves.
    The pencil stays put and swaps the rest. What doesn't fit fades at the edge and slides in sideways.
    On a long day the row stays in view. */
@@ -255,7 +258,7 @@ h2 { font-size: var(--text-l); font-weight: 600; }
 #dateYear { font-weight: 400; }
 /* One line of 90-minute blocks. Dots fill down, so a column is half an hour. The first place is right
    beside the date; what scrolls past it fades but stays faintly visible underneath the date. */
-#strip { overflow-x: auto; scrollbar-width: none; padding-block: 6px; mask-image: linear-gradient(90deg, rgb(0 0 0 / .16) calc(var(--pad) + var(--tile) - 44px), #000 calc(var(--pad) + var(--tile) - 5px)); }
+#strip { overflow-x: auto; scrollbar-width: none; padding-block: 6px; margin-inline: calc(var(--out) * -1); mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / .16) var(--out) calc(var(--out) + var(--pad) + var(--tile) - 44px), #000 calc(var(--out) + var(--pad) + var(--tile) - 5px) calc(100% - var(--out)), transparent); }
 /* A slim scroll bar in the space above the blocks, shown only while the timeline is pointed at, scrolled
    or focused. The line is thin, but the area to grab is taller. */
 #scroller { position: absolute; left: calc(var(--pad) + var(--tile)); right: var(--pad); top: -4px; height: 20px; cursor: pointer; touch-action: none; user-select: none; opacity: 0; transition: opacity .4s .6s; }
@@ -268,7 +271,7 @@ h2 { font-size: var(--text-l); font-weight: 600; }
 #scrollNow { position: absolute; top: 5px; width: 2px; height: 10px; border-radius: var(--pill); background: var(--ink); }
 .expanded #scroller { display: none; }
 #strip:focus-visible { outline-offset: -3px; }
-#blocks { display: flex; gap: 14px; width: max-content; padding-left: calc(var(--pad) + var(--tile)); padding-right: var(--pad); }
+#blocks { display: flex; gap: 14px; width: max-content; padding-left: calc(var(--out) + var(--pad) + var(--tile)); padding-right: calc(var(--out) + var(--pad)); }
 .block { flex: none; width: var(--block); }
 .block p { font: var(--text-xs) var(--mono); color: var(--soft-ink); margin-bottom: 8px; white-space: nowrap; }
 .block div { display: grid; grid-template: repeat(6, auto) / repeat(3, 1fr); grid-auto-flow: column; gap: 3px; }
@@ -352,7 +355,9 @@ dialog li { margin: 4px 0; }
 #lightList { margin: 0 0 12px; list-style: none; }
 #lightList li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); }
 #lightList .state { font-size: var(--text-s); color: var(--soft-ink); }
-#lightList .buttons { grid-column: 2 / -1; }
+#lightList .buttons, #lightList .hardware { grid-column: 2 / -1; }
+#lightList .hardware { font-size: var(--text-s); }
+#lightList .hardware span { margin-left: 1ch; font: var(--text-xs) var(--mono); color: var(--soft-ink); }
 #lightsSaid:empty { display: none; }
 #paneLights section > .buttons { margin-bottom: 14px; }
 .btn:disabled { border-color: transparent; background: var(--ground); cursor: default; }
