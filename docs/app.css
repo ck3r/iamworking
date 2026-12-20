@@ -47,6 +47,10 @@ html { scroll-padding-top: 56px; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 2ch; height: 44px; position: sticky; top: 0; z-index: 20; }
 header, .crumbs { font: var(--text-m) var(--sans); background: var(--ground); border-bottom: 1px solid transparent; }
 header.stuck { border-bottom-color: var(--line); }
+/* On a wide screen the page is a centered column, with --side left over on each side of it. The bar still
+   covers the whole width, since the light reaches past the column. */
+#app, body > header { --side: max(0px, (100vw - 1328px) / 2); max-width: 1328px; margin-inline: auto; }
+header::before { content: ''; position: absolute; inset: 0 calc(var(--side) * -1) -1px; z-index: -1; background: inherit; border-bottom: inherit; }
 .crumbs { position: relative; flex: 0 1 auto; min-width: 0; align-self: stretch; display: flex; align-items: center; border: 0; }
 .crumbs ol { display: flex; align-items: center; min-width: 0; margin: 0; padding: 0; list-style: none; white-space: nowrap; }
 .crumbs li { display: flex; align-items: center; min-width: 0; }
@@ -122,6 +126,17 @@ a { color: inherit; text-underline-offset: 4px; }
 #stage { position: relative; overflow-x: clip; height: var(--h, 560px); touch-action: pan-y; user-select: none; }
 #knob { position: absolute; left: var(--x, 0); top: 50%; width: calc(var(--r, 230px) * 2); height: calc(var(--r, 230px) * 2); margin: calc(var(--r, 230px) * -1) 0 0 calc(var(--r, 230px) * -1); cursor: grab; border-radius: 50%; touch-action: none; }
 #knob.drag { cursor: grabbing; }
+/* On a wide screen the light carries on past the column's edge, blurring and fading as if under glass:
+   each layer blurs more than the last and starts further out, and the final one dims. */
+#glass { display: none; position: absolute; top: 0; bottom: 0; right: calc(100% - min(40px, var(--side))); width: 240px; pointer-events: none; }
+#glass i { position: absolute; inset: 0; }
+#glass i:nth-child(1) { backdrop-filter: blur(2px); mask: linear-gradient(270deg, transparent, #000 30px); }
+#glass i:nth-child(2) { backdrop-filter: blur(5px); mask: linear-gradient(270deg, transparent 25px, #000 60px); }
+#glass i:nth-child(3) { backdrop-filter: blur(11px); mask: linear-gradient(270deg, transparent 50px, #000 95px); }
+#glass i:nth-child(4) { backdrop-filter: blur(20px); mask: linear-gradient(270deg, transparent 80px, #000 140px); }
+#glass i:nth-child(5) { background: linear-gradient(270deg, transparent, color-mix(in srgb, var(--ground) 60%, transparent) 70px, color-mix(in srgb, var(--ground) 80%, transparent) 180px); }
+@media (min-width: 1329px) { #stage { overflow: visible; } #glass { display: block; } }
+@media (prefers-reduced-transparency: reduce) { #glass i:nth-child(n) { backdrop-filter: none; } }
 #ticks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 #ticks line { stroke: var(--line); stroke-width: .5; }
 #ticks .major { stroke: var(--soft-ink); stroke-width: .9; }
@@ -407,7 +422,8 @@ code { font: var(--text-s) var(--mono); background: var(--ground); border: 1px s
 @media (max-width: 360px) { .lights .btn { font-size: var(--text-s); } #shareBtn { padding: 0 4px; } }
 /* In an installed app with its title bar hidden, this bar takes its place, clear of the window's own buttons. */
 @media (display-mode: window-controls-overlay) {
-  header { padding-left: max(var(--pad), env(titlebar-area-x, 0px)); padding-right: max(var(--pad), calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px)); -webkit-app-region: drag; app-region: drag; }
+  header { padding-left: max(var(--pad), env(titlebar-area-x, 0px) - var(--side)); padding-right: max(var(--pad), calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px - var(--side))); }
+  header, header::before { -webkit-app-region: drag; app-region: drag; }
   header button, .crumb-menu, dialog, #pane, #siteNav { -webkit-app-region: no-drag; app-region: no-drag; }
 }
 @media (max-width: 640px) {
