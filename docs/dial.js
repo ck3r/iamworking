@@ -178,19 +178,34 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
   }
 
   // ---- drag, or click the light itself ----
+  // How far around the dial's middle, in radians, the pointer went from a to b (clockwise is more).
+  // Close to the middle a tiny move is a big angle, so moves that pass there count for less.
+  function around(a, b) {
+    const cross = a.x * b.y - a.y * b.x, dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+    if (!len) return 0;
+    const t = Math.max(0, Math.min(1, -(a.x * dx + a.y * dy) / len));
+    const nearest = Math.hypot(a.x + t * dx, a.y + t * dy) / (R * .3);
+    return Math.atan2(cross, a.x * b.x + a.y * b.y) * Math.min(1, nearest * nearest);
+  }
   knob.addEventListener('pointerdown', e => {
     if (e.button) return;
     knob.setPointerCapture(e.pointerId);
     knob.classList.add('drag');
     const waiting = target !== rest;
     clearTimeout(timer);
-    const y0 = e.clientY, from = target;
+    const box = stage.getBoundingClientRect();
+    const at = ev => ({ x: ev.clientX - box.left - X, y: ev.clientY - box.top - stage.clientHeight / 2 });
+    const from = target, start = at(e);
+    let last = start, turned = 0;
     let moved = false;
     const move = ev => {
-      moved ||= Math.abs(ev.clientY - y0) > 4;
+      const p = at(ev);
+      turned += around(last, p);
+      last = p;
+      moved ||= Math.hypot(p.x - start.x, p.y - start.y) > 4;
       if (!moved) return;
       fill(-1);
-      pos = target = from - (ev.clientY - y0) / (R * STEP * Math.PI / 180);
+      pos = target = from - turned / (STEP * Math.PI / 180);
       cancelAnimationFrame(frame);
       draw();
     };
