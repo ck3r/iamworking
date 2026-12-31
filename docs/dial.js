@@ -90,11 +90,12 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
     ring.setAttribute('transform', `rotate(${-pos * STEP})`);
   }
 
-  function animate() {
+  const EASE = .18, GLIDE = .11;   // how much of the way it goes each frame; a flick slows more gently
+  function animate(ease = EASE) {
     cancelAnimationFrame(frame);
     const move = () => {
       const d = target - pos;
-      pos = reducedMotion.matches || Math.abs(d) < .002 ? target : pos + d * .18;
+      pos = reducedMotion.matches || Math.abs(d) < .002 ? target : pos + d * ease;
       draw();
       if (pos !== target) frame = requestAnimationFrame(move);
     };
@@ -116,9 +117,9 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
     timer = setTimeout(() => onPick(statuses[mod(Math.round(target))]), SETTLE_MS);
   }
 
-  function turnBy(n) {
+  function turnBy(n, ease) {
     target = Math.round(target) + n;
-    animate();
+    animate(ease);
     settleSoon();
   }
 
@@ -235,10 +236,11 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
       stage.removeEventListener('pointerup', end);
       stage.removeEventListener('pointercancel', end);
       if (dragged) {
-        // A flick keeps turning. animate() starts at .18 of the way per frame, so aiming this far
+        // A flick keeps turning. The first frame (16 ms) covers GLIDE of the way, so aiming this far
         // ahead carries on at the finger's own speed.
-        if (touch && ev.type === 'pointerup' && ev.timeStamp - movedAt < 60) target += speed * 90;
-        turnBy(0);
+        const flick = touch && ev.type === 'pointerup' && ev.timeStamp - movedAt < 60;
+        if (flick) target += speed * 16 / GLIDE;
+        turnBy(0, flick ? GLIDE : EASE);
       } else {
         if (waiting) settleSoon();
         if (onLight && ev.type === 'pointerup') onTap();

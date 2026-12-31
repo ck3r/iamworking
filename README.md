@@ -411,3 +411,9 @@ Type a message and the light blinks it. [dot-da.sh](https://dot-da.sh) makes the
 - random ("screensaver")
 - pulse intervals
 - pulsing between statuses
+
+## Feedback
+[Open an issue](https://github.com/ck3r/iamworking/issues/new) for a problem or an idea. Issues are public; for a security problem, see [SECURITY.md](./SECURITY.md).
+
+## License
+[MIT](./LICENSE): use, change and share it, and keep the copyright notice.
