@@ -169,6 +169,7 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
     const room = w - (X + R * 1.09 + lift) - 12;
     stage.style.setProperty('--name', `${Math.round(room / (1 + grow) - (phone ? 25 : 46))}px`);
     stage.style.setProperty('--r', `${R}px`);
+    stage.style.setProperty('--reach', `${Math.round(Math.min(w - X, R * 1.09 + lift + name))}px`);   // to the names' far end
     stage.style.setProperty('--x', `${X}px`);
     // Below the ticks there's always room for the buttons, which sit halfway down to the border.
     const h = Math.round(Math.max(R * 2.45 + 30, R * 1.98 + 112));
@@ -187,43 +188,70 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
     const nearest = Math.hypot(a.x + t * dx, a.y + t * dy) / (R * .3);
     return Math.atan2(cross, a.x * b.x + a.y * b.y) * Math.min(1, nearest * nearest);
   }
-  knob.addEventListener('pointerdown', e => {
-    if (e.button) return;
-    knob.setPointerCapture(e.pointerId);
-    knob.classList.add('drag');
-    const waiting = target !== rest;
-    clearTimeout(timer);
+  // The names turn with the light, so a drag can start on them too. A touch gets more slack than a
+  // mouse before it counts as a drag, so tapping a name with a rolling finger still picks it.
+  let held = false, dragged = false;
+  function grab(e) {
+    if (e.button || held) return;
+    held = true;
+    dragged = false;
+    const touch = e.pointerType === 'touch', id = e.pointerId;
     const box = stage.getBoundingClientRect();
     const at = ev => ({ x: ev.clientX - box.left - X, y: ev.clientY - box.top - stage.clientHeight / 2 });
-    const from = target, start = at(e);
-    let last = start, turned = 0;
-    let moved = false;
+    const from = pos, start = at(e);
+    const onLight = knob.contains(e.target) && Math.hypot(start.x, start.y) <= R;
+    const waiting = target !== rest;
+    clearTimeout(timer);
+    if (onLight) {
+      knob.setPointerCapture(id);
+      knob.classList.add('drag');
+    }
+    let last = start, turned = 0, speed = 0, movedAt = e.timeStamp;   // speed: statuses per millisecond
     const move = ev => {
+      if (ev.pointerId !== id) return;
       const p = at(ev);
-      turned += around(last, p);
+      if (!dragged) {
+        if (Math.hypot(p.x - start.x, p.y - start.y) <= (touch ? 8 : 4)) return;
+        dragged = true;
+        last = p;                             // turn from here, so the slack isn't a jump
+        knob.setPointerCapture(id);
+        knob.classList.add('drag');
+        fill(-1);
+      }
+      const by = around(last, p) / (STEP * Math.PI / 180);
       last = p;
-      moved ||= Math.hypot(p.x - start.x, p.y - start.y) > 4;
-      if (!moved) return;
-      fill(-1);
-      pos = target = from - turned / (STEP * Math.PI / 180);
+      turned += by;
+      speed = speed * .4 - by / Math.max(4, ev.timeStamp - movedAt) * .6;
+      movedAt = ev.timeStamp;
+      pos = target = from - turned;
       cancelAnimationFrame(frame);
       draw();
     };
     const end = ev => {
+      if (ev.pointerId !== id) return;
+      held = false;
       knob.classList.remove('drag');
-      knob.removeEventListener('pointermove', move);
-      knob.removeEventListener('pointerup', end);
-      knob.removeEventListener('pointercancel', end);
-      if (moved) turnBy(0);
-      else {
+      stage.removeEventListener('pointermove', move);
+      stage.removeEventListener('pointerup', end);
+      stage.removeEventListener('pointercancel', end);
+      if (dragged) {
+        // A flick keeps turning. animate() starts at .18 of the way per frame, so aiming this far
+        // ahead carries on at the finger's own speed.
+        if (touch && ev.type === 'pointerup' && ev.timeStamp - movedAt < 60) target += speed * 90;
+        turnBy(0);
+      } else {
         if (waiting) settleSoon();
-        if (ev.type === 'pointerup') onTap();
+        if (onLight && ev.type === 'pointerup') onTap();
       }
     };
-    knob.addEventListener('pointermove', move);
-    knob.addEventListener('pointerup', end);
-    knob.addEventListener('pointercancel', end);
-  });
+    stage.addEventListener('pointermove', move);
+    stage.addEventListener('pointerup', end);
+    stage.addEventListener('pointercancel', end);
+  }
+  knob.addEventListener('pointerdown', grab);
+  list.addEventListener('pointerdown', grab);
+  // Letting go over a name after a drag isn't a click on it. (A key press has no detail.)
+  list.addEventListener('click', e => { if (dragged && e.detail) e.stopPropagation(); dragged = false; }, true);
 
   // ---- scroll: over the light and the labels. To the right of them the page scrolls as usual. ----
   let wheel = 0, turnedAt = 0;

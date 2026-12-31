@@ -126,6 +126,9 @@ a { color: inherit; text-underline-offset: 4px; }
 #stage { position: relative; overflow-x: clip; height: var(--h, 560px); touch-action: pan-y; user-select: none; }
 #knob { position: absolute; left: var(--x, 0); top: 50%; width: calc(var(--r, 230px) * 2); height: calc(var(--r, 230px) * 2); margin: calc(var(--r, 230px) * -1) 0 0 calc(var(--r, 230px) * -1); cursor: grab; border-radius: 50%; touch-action: none; }
 #knob.drag { cursor: grabbing; }
+/* A finger can turn the dial from anywhere among the names, the gaps between them included. */
+#dial .opt { touch-action: none; }
+@media (pointer: coarse) { #knob::before { content: ''; position: absolute; left: 50%; top: 0; width: var(--reach, 100%); height: 100%; } }
 /* On a wide screen the app has a border of glass down each side, starting where its content ends. The light,
    the timeline and the lines carry on under it, blurring and fading: each layer blurs more than the last and
    starts further out, and the final one dims. The 8px left over is room for the window's scroll bar. */
