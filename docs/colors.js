@@ -29,6 +29,9 @@ export function colorStatus(hex, blink, statuses) {
 
 export const blinks = cmd => cmd.startsWith('B');
 
+// The first color a command lights up, as the page shows it.
+export const markColor = cmd => screen((parseCmd(cmd).find(s => s.color !== DARK) || { color: DARK }).color);
+
 // Paint a .mark element for a command, or as an empty slot when there's none.
 export function paintMark(el, cmd) {
   const lit = cmd ? [...new Set(parseCmd(cmd).map(s => s.color))].filter(c => c !== DARK).map(screen) : [];

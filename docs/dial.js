@@ -2,13 +2,13 @@
 // Clicking a label picks it at once. Turning the dial (scroll, drag or arrow keys) picks whatever
 // it stops on, but only after it has been still for a second, so the light doesn't flash through
 // every status on the way.
-import { paintMark } from './colors.js';
+import { paintMark, markColor } from './colors.js';
 
 export const SETTLE_MS = 1000;
 const STEP = 20;            // degrees between statuses, and between the bold marks, so they line up
 const SVG = 'http://www.w3.org/2000/svg';
 
-export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, onTap }) {
+export function createDial({ stage, knob, sweep, ticks, list, reducedMotion, onPick, onTap }) {
   let statuses = [], opts = [], N = 1;   // see setStatuses
   const mod = n => ((n % N) + N) % N;
   let current = -1;         // the chosen status, or -1 for none (a custom color, or nothing yet)
@@ -30,7 +30,7 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
   }
   ticks.append(ring);
 
-  list.style.setProperty('--settle', `${SETTLE_MS}ms`);
+  stage.style.setProperty('--settle', `${SETTLE_MS}ms`);
   let keys = [];            // each status's key, between its dot and its mark on the dial
   const option = s => {
     const b = document.createElement('button');
@@ -102,12 +102,32 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
   }
 
   // The name under the pointer of the dial fills in from left to right while it waits, so the
-  // light changes just as the name is full.
+  // light changes just as the name is full. The light's ring fills with it, in the status's color:
+  // from where it leaves the screen, along the top and the bottom, to meet at the name.
   function fill(i) {
     for (const b of opts) b.classList.remove('fill', 'quick');
+    endSweep();
     if (i < 0 || i === current) return;
+    const edge = (stage.getBoundingClientRect().left + X) / (R * .82);   // .82: #disc's share of the dial
+    sweep.style.setProperty('--from', `${Math.acos(-Math.max(0, Math.min(1, edge))) * 180 / Math.PI + 10}deg`);
+    sweep.style.setProperty('--next', markColor(statuses[i].cmd));
+    sweep.hidden = false;
     void opts[i].offsetWidth;                // start over if the same name was already filling
     opts[i].classList.add('fill');
+  }
+
+  // A full ring stays until the light itself has changed, which can take a moment: a blink finishes
+  // first. If the light never changes, the ring goes back to showing what it was.
+  let sweepTimer = 0, sweepCmd = null;       // sweepCmd: the status the full ring is waiting for
+  function endSweep() {
+    clearTimeout(sweepTimer);
+    sweepCmd = null;
+    sweep.hidden = true;
+  }
+  function landed(cmd) {
+    if (cmd !== sweepCmd) return false;
+    endSweep();
+    return true;
   }
 
   function settleSoon() {
@@ -125,8 +145,13 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
   // Show the chosen status (an index, or -1). Any turn still waiting to settle is dropped.
   function show(i) {
     clearTimeout(timer);
-    const picked = i >= 0 && i !== current && !opts[i].classList.contains('fill');
-    fill(-1);
+    const filled = i >= 0 && opts[i].classList.contains('fill');
+    const picked = i >= 0 && i !== current && !filled;
+    if (filled && !sweep.hidden) {
+      opts[i].classList.remove('fill');
+      sweepCmd = statuses[i].cmd;
+      sweepTimer = setTimeout(endSweep, 3000);
+    } else if (!sweepCmd || i !== current) fill(-1);
     current = i;
     target = Math.round(target);
     if (i >= 0) target += mod(i - target + Math.floor(N / 2)) - Math.floor(N / 2);   // the short way around
@@ -143,45 +168,9 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
   function measure() {
     const w = stage.clientWidth;
     if (!w) return;
-    const phone = w < 640, page = document.documentElement.clientWidth;
-    const low = innerHeight < 500;           // a phone on its side
-    // The current name is enlarged, and the longest one must still fit.
-    grow = phone ? Math.max(.1, Math.min(.4, .25 + (w - 360) * .003)) : low ? .6 : 1;
-    most = phone || low ? 7 : 9;
-    dot = phone ? 10 : 14;                   // from a name's left edge to the middle of its dot (.opt's padding + 6)
-    lift = phone ? 8 : 14;
-    const name = 135 * (1 + grow);           // a phone's room for a name like Do not disturb, enlarged
-    R = phone ? Math.min(210, w * .47, (w - lift - 12 - name) / 1.04) : Math.max(120, Math.min(250, w * .27));
-    if (low) R = Math.max(100, Math.min(R, (innerHeight - 160) / 1.98));
-    // The time in the middle starts on the page's left margin (--pad in app.css), right above the date:
-    // half the digits' width in from it, less the blank space a numeral has on its left.
-    const pad = Math.max(20, Math.min(64, page * .05));
-    let digits = R * .416;                   // their font size
-    X = pad + digits * .443;
-    // A phone has no room for a big dial beside the names, so the light slides off the left edge, to about
-    // half, until that name fits. The time stays on the margin, sized to leave AM and PM clear of the ring.
-    if (phone) {
-      X = Math.max(R * -.05, Math.min(X, w - (R * 1.09 + lift + 12) - name));
-      digits = Math.min(digits, (X + R * .705 - pad - 20) / 1.335);
-    }
-    stage.style.setProperty('--digits', `${digits}px`);
-    stage.style.setProperty('--shift', `${pad + digits * .443 - X}px`);
-    const room = w - (X + R * 1.09 + lift) - 12;
-    stage.style.setProperty('--name', `${Math.round(room / (1 + grow) - (phone ? 25 : 46))}px`);
-    stage.style.setProperty('--r', `${R}px`);
-    stage.style.setProperty('--reach', `${Math.round(Math.min(w - X, R * 1.09 + lift + name))}px`);   // to the names' far end
-    stage.style.setProperty('--x', `${X}px`);
-    // Below the ticks there's always room for the buttons, which sit halfway down to the border.
-    // A phone has no height to spare, so there the dial starts right under the bar.
-    let h = Math.round(Math.max(R * 2.45 + 30, R * 1.98 + 112));
-    mid = h / 2;
-    if (phone) {
-      mid = Math.round(R * .99 + 24);
-      h = Math.round(mid + R * .99 + 56);
-    }
-    stage.style.setProperty('--mid', `${mid}px`);
-    stage.style.setProperty('--h', `${h}px`);
-    stage.style.setProperty('--under', `${Math.round((h - mid - R * .99) / 2)}px`);
+    let vars;
+    ({ R, X, mid, grow, most, dot, lift, vars } = globalThis.dialSize(w, innerWidth, innerHeight));   // start.js
+    for (const [k, v] of Object.entries(vars)) stage.style.setProperty(k, `${v}px`);
     draw();
   }
 
@@ -285,6 +274,7 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
     opts[mod(target)].focus({ preventScroll: true });
   });
 
+  measure();                               // now, so the names are in place when they first show
   new ResizeObserver(measure).observe(stage);
-  return { show, setStatuses };
+  return { show, setStatuses, landed };
 }

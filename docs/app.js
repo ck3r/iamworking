@@ -177,6 +177,9 @@ function pulse() {
 }
 // Without the time in it, the dial looks like the small marks: filled when solid, a ring when blinking.
 function paintDial(color) {
+  // The ring has already filled with this color, so it's there at once instead of fading in.
+  const shown = painting ? brush : playing;
+  $('disc').classList.toggle('now', !!shown && dial.landed(shown.cmd));
   if (painting) {                            // the dial shows the brush, not the light
     $('disc').classList.remove('filled');
     $('disc').style.backgroundColor = brush && brush.id !== 'off' ? screen(steadyColor(brush.cmd)) : '';
@@ -669,7 +672,7 @@ function renderNow() {
 
 // ---- the dial, colors and today ------------------------------------------------
 const dial = createDial({
-  stage: $('stage'), knob: $('knob'), ticks: $('ticks'), list: $('dial'),
+  stage: $('stage'), knob: $('knob'), sweep: $('sweep'), ticks: $('ticks'), list: $('dial'),
   reducedMotion: REDUCED_MOTION,
   onPick: pick,
   onTap: () => openPane($('pane').hidden),
@@ -1818,6 +1821,7 @@ async function init() {
   startToday();
   showChosen();
   preview(chosen && chosen.cmd);
+  document.documentElement.classList.remove('starting');
   registerServiceWorker();
 
   if (DEMO) {
@@ -1825,9 +1829,7 @@ async function init() {
     $('simOutage').addEventListener('click', () => setOutage({ description: 'Major System Outage (simulated)' }));
     $('simClear').addEventListener('click', () => setOutage(null));
     log('demo mode: nothing is sent to a real light');
-  } else if (!('serial' in navigator)) {
-    $('unsupported').hidden = false;
-  } else {
+  } else if ('serial' in navigator) {
     // Reconnect to a light this site was allowed to use before.
     await refreshLights();
     loadStatuses();

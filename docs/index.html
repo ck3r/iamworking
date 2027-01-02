@@ -49,7 +49,17 @@
 <meta name="theme-color" content="#15181b" media="(prefers-color-scheme: dark)">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="app.css">
+<script src="start.js"></script>
 <script type="module" src="app.js"></script>
+<link rel="modulepreload" href="core.js">
+<link rel="modulepreload" href="statuses.js">
+<link rel="modulepreload" href="colors.js">
+<link rel="modulepreload" href="pulse.js">
+<link rel="modulepreload" href="dial.js">
+<link rel="modulepreload" href="wheel.js">
+<link rel="modulepreload" href="title.js">
+<link rel="modulepreload" href="today.js">
+<link rel="modulepreload" href="plan.js">
 </head>
 <body>
 <div id="app">
@@ -90,7 +100,7 @@
 
 <main>
   <noscript><p class="banner bad">This page needs JavaScript to talk to the light.</p></noscript>
-  <p id="unsupported" class="banner bad" role="alert" hidden>
+  <p id="unsupported" class="banner bad" role="alert">
     This browser can't talk to USB serial devices. Open this page in Chrome or Edge on a computer,
     or <a href="?demo">try the demo</a> without a light.
   </p>
@@ -100,7 +110,7 @@
   <section id="stage" aria-label="Status">
     <div id="knob" aria-hidden="true" title="Click for colors, drag to turn">
       <svg id="ticks" viewBox="-100 -100 200 200"></svg>
-      <div id="disc"></div>
+      <div id="disc"><div id="sweep" hidden></div></div>
       <div id="clock"><span id="clockH"></span><span id="ampm" hidden><span id="clockAM">AM</span><span id="clockPM">PM</span></span><span id="clockM"></span></div>
       <div id="brushIcon" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.2L16.4 4.4a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.2 19 4 20zM14.4 6.4l3.2 3.2"/></svg></div>
     </div>
