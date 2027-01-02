@@ -563,7 +563,7 @@ function crumbWord(s) {
 function renderCrumb(want) {
   $('crumbName').textContent = want ? crumbWord(want) : 'set status';
   $('crumb').classList.toggle('unset', !want);
-  $('crumb').setAttribute('aria-label', want ? `Status: ${want.name}. Change it` : 'Set your status');
+  $('crumb').setAttribute('aria-label', want ? `Status: ${[...new Set([crumbWord(want), want.name.toLowerCase()])].join(', ')}. Change it` : 'Set status');   // starts with what's on screen, for voice control
   for (const b of $('crumbMenu').querySelectorAll('button')) {
     b.disabled = !!chosen && chosen.id === b.dataset.id;
     if (b.disabled) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
@@ -1177,6 +1177,15 @@ function renderToday() {
   renderScroller();
 }
 
+// On a phone, opening the day scrolls just enough to show all of the date and its buttons, but never
+// so far that the day's own heading goes under the bar.
+function revealDay() {
+  const date = $('date').getBoundingClientRect(), strip = $('strip').getBoundingClientRect();
+  const bottom = (expanded() ? date.bottom : Math.max(date.bottom, strip.bottom)) + 12;
+  const top = $('dayBar').getBoundingClientRect().top - document.querySelector('header').offsetHeight;
+  const by = Math.min(bottom - innerHeight, top);
+  if (by > 0) scrollBy({ top: by, behavior: REDUCED_MOTION.matches ? 'instant' : 'smooth' });
+}
 // ---- the day in one line: what it has shown, what's planned (fainter), and what's next ----
 // The rest of the day opens under it.
 function openDay(open) {
@@ -1708,7 +1717,10 @@ function build() {
   $('expand').addEventListener('click', () => expandDay(!expanded()));
   expandDay(store.get('wholeDay', false) === true);
   openDay(store.get('dayOpen', false) === true);
-  $('dayBar').addEventListener('click', () => openDay($('dayBody').hidden));
+  $('dayBar').addEventListener('click', () => {
+    openDay($('dayBody').hidden);
+    if (!$('dayBody').hidden && matchMedia('(max-width: 640px), (pointer: coarse)').matches) revealDay();
+  });
   $('clearDay').addEventListener('click', () => {
     if (viewed) { savePlan(viewed, []); renderToday(); } else { store.set('today', []); startToday(); }
   });

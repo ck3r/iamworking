@@ -124,7 +124,7 @@ a { color: inherit; text-underline-offset: 4px; }
 
 /* ---- the dial: --r is the light's radius and --x its center, both set by the script ---- */
 #stage { position: relative; overflow-x: clip; height: var(--h, 560px); touch-action: pan-y; user-select: none; }
-#knob { position: absolute; left: var(--x, 0); top: 50%; width: calc(var(--r, 230px) * 2); height: calc(var(--r, 230px) * 2); margin: calc(var(--r, 230px) * -1) 0 0 calc(var(--r, 230px) * -1); cursor: grab; border-radius: 50%; touch-action: none; }
+#knob { position: absolute; left: var(--x, 0); top: var(--mid, 50%); width: calc(var(--r, 230px) * 2); height: calc(var(--r, 230px) * 2); margin: calc(var(--r, 230px) * -1) 0 0 calc(var(--r, 230px) * -1); cursor: grab; border-radius: 50%; touch-action: none; }
 #knob.drag { cursor: grabbing; }
 /* A finger can turn the dial from anywhere among the names, the gaps between them included. */
 #dial .opt { touch-action: none; }
@@ -435,7 +435,6 @@ code { font: var(--text-s) var(--mono); background: var(--ground); border: 1px s
   header button, .crumb-menu, dialog, #pane, #siteNav { -webkit-app-region: no-drag; app-region: no-drag; }
 }
 @media (max-width: 640px) {
-  #stage { margin-top: clamp(0px, (100svh - 700px) * .3, 64px); }   /* air above the dial, on a screen with room for it */
   #brushIcon { inset: 40%; }
   .opt .name { font-size: var(--text-m); }
   .opt { gap: 9px; padding-inline: 4px; }

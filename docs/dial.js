@@ -17,7 +17,7 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
   let rest = 0;             // where the dial was when the status was chosen
   let frame = 0;
   let timer = 0;
-  let R = 230, X = 0, grow = 1, most = 9, dot = 14, lift = 14;
+  let R = 230, X = 0, mid = 280, grow = 1, most = 9, dot = 14, lift = 14;
 
   const ring = document.createElementNS(SVG, 'g');
   for (let i = 0; i < 90; i++) {
@@ -67,7 +67,6 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
   }
 
   function draw() {
-    const mid = stage.clientHeight / 2;
     // With no current status, none is enlarged until the dial turns.
     const emphasis = current < 0 ? Math.min(1, Math.abs(pos - rest)) : 1;
     opts.forEach((b, i) => {
@@ -79,9 +78,9 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
       const reach = R * 1.09 + dot * size + near * lift;
       b.style.transform = `translate(${X + reach * Math.cos(a) - dot * size}px, ${mid + reach * Math.sin(a)}px) translateY(-50%) scale(${size})`;
       // Only as many as fit around the light's edge show; the rest come around as it turns.
-      // The highest and lowest fade, like the ends of the timeline.
+      // The highest and lowest fade a little: any more and their contrast drops under 4.5 to 1.
       const ends = Math.max(0, Math.min(1, (Math.abs(Math.sin(a)) - .86) / .12));
-      const shown = Math.max(0, Math.min(1, (Math.min(N, most) / 2 - Math.abs(off)) * 2.5)) * (1 - .55 * ends);
+      const shown = Math.max(0, Math.min(1, (Math.min(N, most) / 2 - Math.abs(off)) * 2.5)) * (1 - .1 * ends);
       b.style.opacity = keys[i].style.opacity = shown;
       const between = (R * .99 + reach - 6 * size) / 2;      // from the mark's end to the dot's edge
       keys[i].style.transform = `translate(${X + between * Math.cos(a)}px, ${mid + between * Math.sin(a)}px) translate(-50%, -50%)`;
@@ -173,9 +172,16 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
     stage.style.setProperty('--reach', `${Math.round(Math.min(w - X, R * 1.09 + lift + name))}px`);   // to the names' far end
     stage.style.setProperty('--x', `${X}px`);
     // Below the ticks there's always room for the buttons, which sit halfway down to the border.
-    const h = Math.round(Math.max(R * 2.45 + 30, R * 1.98 + 112));
+    // A phone has no height to spare, so there the dial starts right under the bar.
+    let h = Math.round(Math.max(R * 2.45 + 30, R * 1.98 + 112));
+    mid = h / 2;
+    if (phone) {
+      mid = Math.round(R * .99 + 24);
+      h = Math.round(mid + R * .99 + 56);
+    }
+    stage.style.setProperty('--mid', `${mid}px`);
     stage.style.setProperty('--h', `${h}px`);
-    stage.style.setProperty('--under', `${Math.round((h / 2 - R * .99) / 2)}px`);
+    stage.style.setProperty('--under', `${Math.round((h - mid - R * .99) / 2)}px`);
     draw();
   }
 
@@ -198,7 +204,7 @@ export function createDial({ stage, knob, ticks, list, reducedMotion, onPick, on
     dragged = false;
     const touch = e.pointerType === 'touch', id = e.pointerId;
     const box = stage.getBoundingClientRect();
-    const at = ev => ({ x: ev.clientX - box.left - X, y: ev.clientY - box.top - stage.clientHeight / 2 });
+    const at = ev => ({ x: ev.clientX - box.left - X, y: ev.clientY - box.top - mid });
     const from = pos, start = at(e);
     const onLight = knob.contains(e.target) && Math.hypot(start.x, start.y) <= R;
     const waiting = target !== rest;
